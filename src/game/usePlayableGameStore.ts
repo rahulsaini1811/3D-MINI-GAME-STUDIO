@@ -48,6 +48,8 @@ interface PlayableGameState {
   isMoving: boolean;
   holdingHands: boolean;
   hugging: boolean;
+  hugSequenceId: number;
+  hugStatus: 'idle' | 'approach' | 'embrace' | 'hold' | 'release';
   dancing: boolean;
   mode: GameMode;
   sofaPose: SofaPose;
@@ -102,6 +104,8 @@ interface PlayableGameState {
   toggleVehicleSeated: () => void;
   toggleHoldingHands: () => void;
   toggleHugging: () => void;
+  setHugStatus: (status: 'idle' | 'approach' | 'embrace' | 'hold' | 'release') => void;
+  finishHugSequence: () => void;
   toggleDancing: () => void;
 
   interactWithZone: (zone: ZoneId) => void;
@@ -147,6 +151,8 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   isMoving: false,
   holdingHands: true,
   hugging: false,
+  hugSequenceId: 0,
+  hugStatus: 'idle',
   dancing: false,
   mode: 'walk',
   sofaPose: 'sit',
@@ -213,25 +219,43 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   setMode: (mode) => set({ mode, dancing: false }),
   setVehicleSeated: (vehicleSeated) => set({ vehicleSeated }),
   toggleVehicleSeated: () =>
-    set((s) => ({
-      vehicleSeated: !s.vehicleSeated,
-      speechBubble: !s.vehicleSeated
-        ? `Sitting comfortably together, ${s.girlNickname} 💕`
-        : `Standing up to enjoy the view! ✨`,
-      speechSpeaker: !s.vehicleSeated ? 'girl' : 'boy',
-    })),
+    set((s) => {
+      if (s.hugStatus !== 'idle') return s;
+      return {
+        vehicleSeated: !s.vehicleSeated,
+        speechBubble: !s.vehicleSeated
+          ? `Sitting comfortably together, ${s.girlNickname} 💕`
+          : `Standing up to enjoy the view! ✨`,
+        speechSpeaker: !s.vehicleSeated ? 'girl' : 'boy',
+      };
+    }),
   setSofaPose: (sofaPose) =>
     set((s) => {
-      const messages: Record<SofaPose, string> = {
+      // Prevent conflicting pose snaps mid-hug
+      if (s.hugStatus !== 'idle' && sofaPose !== 'hug') return s;
+      if (sofaPose === 'hug') {
+        if (s.hugStatus !== 'idle') return s;
+        return {
+          sofaPose: 'hug',
+          hugging: true,
+          hugSequenceId: s.hugSequenceId + 1,
+          hugStatus: 'approach',
+          mode: 'campfire',
+          holdingHands: true,
+          speechBubble: "Some hugs say what words can't. ❤️",
+          speechSpeaker: 'girl',
+          heartBurstId: s.heartBurstId + 1,
+        };
+      }
+      const messages: Record<Exclude<SofaPose, 'hug'>, string> = {
         sit: 'Warmest night holding your hand ❤️🔥',
-        hug: "Some hugs say what words can't. ❤️",
         kiss: `Forever yours, ${s.girlNickname} 💋✨`,
         lap: `Right here on my lap, ${s.girlNickname} 💕`,
         laying: `Under the moon with you, ${s.girlNickname} 🌙❤️`,
       };
       return {
         sofaPose,
-        hugging: sofaPose === 'hug',
+        hugging: false,
         mode: 'campfire',
         holdingHands: true,
         speechBubble: messages[sofaPose],
@@ -240,33 +264,48 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       };
     }),
   toggleHoldingHands: () =>
-    set((s) => ({
-      holdingHands: !s.holdingHands,
-      hugging: false,
-      speechBubble: !s.holdingHands ? 'Holding your hand forever 💕' : 'Right beside you!',
-      speechSpeaker: 'girl',
-    })),
-  toggleHugging: () =>
     set((s) => {
-      const next = !s.hugging;
+      if (s.hugStatus !== 'idle') return s;
       return {
-        hugging: next,
-        dancing: false,
-        sofaPose: s.mode === 'campfire' ? (next ? 'hug' : 'sit') : s.sofaPose,
-        heartBurstId: next ? s.heartBurstId + 1 : s.heartBurstId,
-        speechBubble: next ? "Some hugs say what words can't. ❤️" : null,
+        holdingHands: !s.holdingHands,
+        speechBubble: !s.holdingHands ? 'Holding your hand forever 💕' : 'Right beside you!',
         speechSpeaker: 'girl',
       };
     }),
-  toggleDancing: () =>
+  toggleHugging: () =>
+    set((s) => {
+      // Prevent overlapping/broken hug sequences on repeated clicks
+      if (s.hugStatus !== 'idle') return s;
+      return {
+        hugging: true,
+        hugSequenceId: s.hugSequenceId + 1,
+        hugStatus: 'approach',
+        dancing: false,
+        sofaPose: s.mode === 'campfire' ? 'hug' : s.sofaPose,
+        heartBurstId: s.heartBurstId + 1,
+        speechBubble: "Some hugs say what words can't. ❤️",
+        speechSpeaker: 'girl',
+      };
+    }),
+  setHugStatus: (hugStatus) => set({ hugStatus }),
+  finishHugSequence: () =>
     set((s) => ({
-      dancing: !s.dancing,
       hugging: false,
-      mode: 'walk',
-      heartBurstId: !s.dancing ? s.heartBurstId + 1 : s.heartBurstId,
-      speechBubble: !s.dancing ? `Dance with me ${s.girlNickname}! 🎶` : null,
-      speechSpeaker: 'boy',
+      hugStatus: 'idle',
+      sofaPose: s.sofaPose === 'hug' ? 'sit' : s.sofaPose,
+      speechBubble: null,
     })),
+  toggleDancing: () =>
+    set((s) => {
+      if (s.hugStatus !== 'idle') return s;
+      return {
+        dancing: !s.dancing,
+        mode: 'walk',
+        heartBurstId: !s.dancing ? s.heartBurstId + 1 : s.heartBurstId,
+        speechBubble: !s.dancing ? `Dance with me ${s.girlNickname}! 🎶` : null,
+        speechSpeaker: 'boy',
+      };
+    }),
 
   interactWithZone: (zone) => {
     const s = get();
@@ -333,6 +372,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       set({
         mode: 'walk',
         hugging: false,
+        hugStatus: 'idle',
         playerPos: [WORLD_POSITIONS.boatDock.x - 1.2, WORLD_POSITIONS.boatDock.z],
         playerYaw: -Math.PI / 2,
       });
@@ -340,6 +380,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       set({
         mode: 'walk',
         hugging: false,
+        hugStatus: 'idle',
         playerPos: [WORLD_POSITIONS.balloon.x + 2.2, WORLD_POSITIONS.balloon.z + 1.5],
         playerYaw: 0.8,
       });
@@ -347,6 +388,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       set({
         mode: 'walk',
         hugging: false,
+        hugStatus: 'idle',
         playerPos: [WORLD_POSITIONS.ferrisWheel.x - 2.4, WORLD_POSITIONS.ferrisWheel.z + 2.2],
         playerYaw: -0.6,
       });
@@ -354,11 +396,13 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       set({
         mode: 'walk',
         hugging: false,
+        hugStatus: 'idle',
+        sofaPose: 'sit',
         playerPos: [WORLD_POSITIONS.sofa.x - 2.2, WORLD_POSITIONS.sofa.z + 1.4],
         playerYaw: -0.6,
       });
     } else {
-      set({ mode: 'walk', hugging: false });
+      set({ mode: 'walk', hugging: false, hugStatus: 'idle' });
     }
   },
 

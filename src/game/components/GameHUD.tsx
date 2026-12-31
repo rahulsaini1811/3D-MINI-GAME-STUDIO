@@ -168,8 +168,9 @@ export function GameHUD() {
   const currentSongIndex = usePlayableGameStore((s) => s.currentSongIndex);
   const customizerOpen = usePlayableGameStore((s) => s.customizerOpen);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
-  const hugging = usePlayableGameStore((s) => s.hugging);
+  const hugStatus = usePlayableGameStore((s) => s.hugStatus);
   const dancing = usePlayableGameStore((s) => s.dancing);
+  const isHugBusy = hugStatus !== 'idle';
   const memories = usePlayableGameStore((s) => s.memories);
 
   const setBoyName = usePlayableGameStore((s) => s.setBoyName);
@@ -313,9 +314,16 @@ export function GameHUD() {
         <button
           type="button"
           onClick={toggleHugging}
-          title="Hug (works everywhere: sofa, wheel, boat, balloon)"
-          className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-base hover:scale-105 transition cursor-pointer ${
-            hugging ? 'bg-rose-500/50 border-rose-300 shadow-lg' : ''
+          disabled={isHugBusy}
+          title={
+            isHugBusy
+              ? `Hugging (${hugStatus})…`
+              : 'Hug (works everywhere: sofa, wheel, boat, balloon)'
+          }
+          className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-base transition ${
+            isHugBusy
+              ? 'bg-rose-500/55 border-rose-300 shadow-lg scale-105 cursor-wait animate-pulse'
+              : 'hover:scale-105 cursor-pointer'
           }`}
           aria-label="Hug"
         >
@@ -324,9 +332,14 @@ export function GameHUD() {
         <button
           type="button"
           onClick={toggleDancing}
-          title="Toggle Couple Dance"
-          className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-xs font-bold hover:scale-105 transition cursor-pointer ${
-            dancing ? 'bg-pink-500/40 text-white border-pink-300' : 'text-sky-200'
+          disabled={isHugBusy}
+          title={isHugBusy ? 'Finish hug first' : 'Toggle Couple Dance'}
+          className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-xs font-bold transition ${
+            isHugBusy
+              ? 'opacity-45 cursor-not-allowed text-sky-200'
+              : dancing
+                ? 'bg-pink-500/40 text-white border-pink-300 hover:scale-105 cursor-pointer'
+                : 'text-sky-200 hover:scale-105 cursor-pointer'
           }`}
         >
           💃
@@ -379,20 +392,27 @@ export function GameHUD() {
                 { id: 'lap', label: 'Lap' },
                 { id: 'laying', label: 'Laying' },
               ] as Array<{ id: SofaPose; label: string }>
-            ).map((pose) => (
-              <button
-                key={pose.id}
-                type="button"
-                onClick={() => setSofaPose(pose.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                  sofaPose === pose.id
-                    ? 'bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow'
-                    : 'text-slate-200 hover:bg-white/15'
-                }`}
-              >
-                {pose.label}
-              </button>
-            ))}
+            ).map((pose) => {
+              const isActive =
+                pose.id === 'hug' ? isHugBusy : !isHugBusy && sofaPose === pose.id;
+              return (
+                <button
+                  key={pose.id}
+                  type="button"
+                  disabled={isHugBusy}
+                  onClick={() => setSofaPose(pose.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                    isActive
+                      ? 'bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow'
+                      : isHugBusy
+                        ? 'text-slate-400 opacity-50 cursor-not-allowed'
+                        : 'text-slate-200 hover:bg-white/15 cursor-pointer'
+                  }`}
+                >
+                  {pose.id === 'hug' && isHugBusy ? 'Hugging…' : pose.label}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -400,21 +420,27 @@ export function GameHUD() {
           <div className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-xl">
             <button
               type="button"
+              disabled={isHugBusy}
               onClick={toggleVehicleSeated}
-              className="px-4 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-sky-500/80 to-pink-500/80 text-white hover:brightness-110 transition cursor-pointer"
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                isHugBusy
+                  ? 'bg-white/10 text-slate-400 opacity-55 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-sky-500/80 to-pink-500/80 text-white hover:brightness-110 cursor-pointer'
+              }`}
             >
               {vehicleSeated ? 'Stand Up' : 'Sit Down'}
             </button>
             <button
               type="button"
+              disabled={isHugBusy}
               onClick={toggleHugging}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                hugging
-                  ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow'
-                  : 'text-pink-100 hover:bg-white/15'
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                isHugBusy
+                  ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow cursor-wait'
+                  : 'text-pink-100 hover:bg-white/15 cursor-pointer'
               }`}
             >
-              🤗 {hugging ? 'Stop Hug' : 'Hug'}
+              🤗 {isHugBusy ? 'Hugging…' : 'Hug'}
             </button>
           </div>
         )}
@@ -597,6 +623,7 @@ export function GameHUD() {
                 <span>Hold Hands While Walking</span>
                 <input
                   type="checkbox"
+                  disabled={isHugBusy}
                   checked={holdingHands}
                   onChange={toggleHoldingHands}
                   className="accent-pink-400"
