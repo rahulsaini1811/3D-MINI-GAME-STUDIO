@@ -6,6 +6,26 @@ export const WALK_RADIUS = 14.2;
 /** Shared mutable camera yaw so WASD/Joystick always move relative to camera without React re-renders. */
 export const cameraBasis = { yaw: 0 };
 
+/**
+ * Single source of truth for ground, woven rug, sofa cushions, and sitting contact math.
+ * Both InteractiveRides (sofa mesh) and ChibiCouple (articulated legs/feet/hips) read these exact values.
+ */
+export const SOFA_METRICS = {
+  groundY: 0.38, // Grass top surface
+  rugTopY: 0.4, // Woven throw rug top surface where feet rest
+  seatWidth: 2.95,
+  seatDepth: 0.8,
+  seatHeightFromGround: 0.56, // Base + plush cushion compressed contact height
+  get seatTopWorldY() {
+    return this.groundY + this.seatHeightFromGround; // 0.94
+  },
+  cushionFrontLocalZ: 0.34,
+  backrestFrontLocalZ: -0.32,
+  coupleSeatLocalZ: -0.02, // Hips seated squarely on middle of cushion
+  coupleSpacingX: 0.36, // Cozy hand-holding closeness
+  rotationY: Math.PI * 0.75, // Facing campfire
+} as const;
+
 export const WORLD_POSITIONS = {
   arch: { x: 0, z: 8.6 },
   clockTower: { x: 0, z: -2.2 },

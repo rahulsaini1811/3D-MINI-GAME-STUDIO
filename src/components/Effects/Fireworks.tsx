@@ -119,6 +119,7 @@ export function Fireworks({
   }, [geometriesAndMaterials]);
 
   useFrame((_, delta) => {
+    if (document.hidden) return;
     const dt = Math.min(delta, 0.05);
 
     if (autoPlay) {

@@ -16,6 +16,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import type { QualityTier } from '@/config/sceneConfig';
+import { useGameStore } from '@/store/useGameStore';
+import { usePerformanceTier } from '@/hooks/usePerformanceTier';
 import { DEFAULT_SONGS, usePlayableGameStore } from '../usePlayableGameStore';
 import { INTERACTABLE_ZONES, WORLD_POSITIONS } from '../worldLayout';
 
@@ -191,6 +194,10 @@ export function GameHUD() {
   const teleportTo = usePlayableGameStore((s) => s.teleportTo);
   const addMemoryPhoto = usePlayableGameStore((s) => s.addMemoryPhoto);
   const removeMemoryPhoto = usePlayableGameStore((s) => s.removeMemoryPhoto);
+
+  const qualityTier = useGameStore((s) => s.qualityTier);
+  const setQualityTier = useGameStore((s) => s.setQualityTier);
+  const { resolvedTier } = usePerformanceTier();
 
   const [customMsg, setCustomMsg] = useState('');
   const activeZoneMeta = INTERACTABLE_ZONES.find((z) => z.id === nearbyZone);
@@ -619,6 +626,34 @@ export function GameHUD() {
                 >
                   📸 Photo Booth
                 </button>
+              </div>
+            </section>
+
+            {/* Graphics Quality Profiles */}
+            <section className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[11px] uppercase tracking-wider text-slate-300">
+                  Graphics Quality
+                </h3>
+                <span className="text-[10px] uppercase font-semibold text-emerald-300">
+                  Active: {resolvedTier}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['auto', 'low', 'medium', 'high'] as QualityTier[]).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setQualityTier(tier)}
+                    className={`py-1.5 rounded-lg text-[11px] capitalize border cursor-pointer ${
+                      qualityTier === tier
+                        ? 'bg-emerald-500/25 border-emerald-300/50 text-emerald-100'
+                        : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {tier}
+                  </button>
+                ))}
               </div>
             </section>
 

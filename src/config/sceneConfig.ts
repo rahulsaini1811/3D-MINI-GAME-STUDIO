@@ -14,12 +14,17 @@ export interface QualitySettings {
   dpr: [number, number];
   shadows: boolean;
   shadowMapSize: number;
+  textureSize: 256 | 512 | 1024;
   starCount: number;
   fireflyCount: number;
+  emberCount: number;
+  smokeCount: number;
   fireworkParticles: number;
   oceanSegments: number;
   bloom: boolean;
+  contactShadows: boolean;
   antialias: boolean;
+  maxLights: number;
 }
 
 export const QUALITY_PRESETS: Record<ResolvedQuality, QualitySettings> = {
@@ -27,34 +32,49 @@ export const QUALITY_PRESETS: Record<ResolvedQuality, QualitySettings> = {
     dpr: [1, 2],
     shadows: true,
     shadowMapSize: 2048,
+    textureSize: 1024,
     starCount: 2200,
-    fireflyCount: 90,
+    fireflyCount: 85,
+    emberCount: 55,
+    smokeCount: 22,
     fireworkParticles: 110,
     oceanSegments: 96,
     bloom: true,
+    contactShadows: true,
     antialias: true,
+    maxLights: 6,
   },
   medium: {
     dpr: [1, 1.5],
     shadows: true,
     shadowMapSize: 1024,
+    textureSize: 512,
     starCount: 1200,
-    fireflyCount: 55,
+    fireflyCount: 50,
+    emberCount: 34,
+    smokeCount: 14,
     fireworkParticles: 75,
     oceanSegments: 64,
     bloom: true,
+    contactShadows: true,
     antialias: true,
+    maxLights: 4,
   },
   low: {
-    dpr: [1, 1.25],
+    dpr: [0.75, 1.1],
     shadows: false,
     shadowMapSize: 512,
-    starCount: 650,
-    fireflyCount: 30,
-    fireworkParticles: 45,
-    oceanSegments: 40,
+    textureSize: 256,
+    starCount: 600,
+    fireflyCount: 24,
+    emberCount: 16,
+    smokeCount: 0,
+    fireworkParticles: 40,
+    oceanSegments: 36,
     bloom: false,
+    contactShadows: false,
     antialias: false,
+    maxLights: 2,
   },
 };
 

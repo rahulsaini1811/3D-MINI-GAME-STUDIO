@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { ContactShadows } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AmbientParticles } from '@/components/Effects/AmbientParticles';
 import { Fireworks } from '@/components/Effects/Fireworks';
 import { PostFX } from '@/components/Effects/PostFX';
 import { NightSky } from '@/components/Environment/NightSky';
 import { Ocean } from '@/components/Environment/Ocean';
-import { SceneLighting } from '@/components/Lighting/SceneLighting';
 import type { QualitySettings } from '@/config/sceneConfig';
 import { ChibiCouple } from './components/ChibiCouple';
 import { ClockTowerPlaza } from './components/ClockTowerPlaza';
@@ -89,6 +89,7 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
 
   // Movement & zone proximity loop
   useFrame((_, delta) => {
+    if (document.hidden) return;
     const dt = Math.min(delta, 0.05);
     const s = usePlayableGameStore.getState();
     if (s.mode !== 'walk') {
@@ -143,36 +144,65 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
 
   return (
     <>
-      <color attach="background" args={['#090f28']} />
-      <fog attach="fog" args={['#141e44', 32, 110]} />
+      <color attach="background" args={['#060a1c']} />
+      <fog attach="fog" args={['#121b38', 34, 118]} />
 
-      <SceneLighting
-        shadows={settings.shadows}
-        shadowMapSize={settings.shadowMapSize}
-        moonPosition={[12, 24, -44]}
+      {/* Balanced semi-realistic moonlight & coastal ambient lighting */}
+      <hemisphereLight args={['#8fb2e6', '#2b241c', 0.62]} />
+      <ambientLight intensity={0.22} color="#b4c8e8" />
+      <directionalLight
+        position={[12, 22, -46]}
+        intensity={1.35}
+        color="#f5e6c8"
+        castShadow={settings.shadows}
+        shadow-mapSize-width={settings.shadowMapSize}
+        shadow-mapSize-height={settings.shadowMapSize}
+        shadow-camera-near={10}
+        shadow-camera-far={95}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.025}
       />
-      <ambientLight intensity={0.42} color="#dbeafe" />
+      {/* Gentle cool-front fill so characters & white sofa remain readable from the front-3/4 view */}
+      <directionalLight position={[-10, 11, 22]} intensity={0.58} color="#c7d8f5" />
+
       <NightSky
         starCount={settings.starCount}
         moonPosition={[12, 22, -52]}
-        moonRadius={8.2}
-        topColor="#05081a"
-        horizonColor="#232c61"
+        moonRadius={8.0}
+        topColor="#040714"
+        horizonColor="#1a2448"
       />
 
       <Ocean
         segments={settings.oceanSegments}
         size={180}
-        shallowColor="#1d7d96"
-        deepColor="#072242"
+        shallowColor="#144c63"
+        deepColor="#061a33"
       />
-      <IslandWorld />
+      <IslandWorld settings={settings} />
       <ClockTowerPlaza />
-      <InteractiveRides boatPosRef={boatPosRef} balloonYRef={balloonYRef} />
+      <InteractiveRides boatPosRef={boatPosRef} balloonYRef={balloonYRef} settings={settings} />
       <ChibiCouple boatPosRef={boatPosRef} balloonYRef={balloonYRef} />
       <RomanticEffects />
 
-      <AmbientParticles count={settings.fireflyCount} color="#ffe599" radius={12} height={6} />
+      {settings.contactShadows && (
+        <ContactShadows
+          position={[WORLD_POSITIONS.sofa.x, 0.405, WORLD_POSITIONS.sofa.z]}
+          opacity={0.48}
+          scale={8.5}
+          blur={2.2}
+          far={3.5}
+          frames={1}
+          resolution={256}
+          color="#1a1410"
+        />
+      )}
+
+      <AmbientParticles count={settings.fireflyCount} color="#ffd98a" radius={12} height={6} />
       <Fireworks
         autoPlay
         triggerCount={fireworkId}

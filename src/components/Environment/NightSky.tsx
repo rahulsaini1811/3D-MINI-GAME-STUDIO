@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { createMoonTexture } from '@/game/pbrTextures';
 import { createSeededRandom } from '@/utils/device';
 
 interface NightSkyProps {
@@ -29,8 +30,8 @@ const skyFragmentShader = /* glsl */ `
   void main() {
     vec3 dir = normalize(vWorldPos);
     float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-    float horizonBlend = smoothstep(0.45, 0.72, h);
-    float zenithBlend = smoothstep(0.65, 1.0, h);
+    float horizonBlend = smoothstep(0.42, 0.68, h);
+    float zenithBlend = smoothstep(0.62, 1.0, h);
     vec3 col = mix(uHorizonColor, uMidColor, horizonBlend);
     col = mix(col, uTopColor, zenithBlend);
     gl_FragColor = vec4(col, 1.0);
@@ -39,17 +40,24 @@ const skyFragmentShader = /* glsl */ `
 
 export function NightSky({
   starCount = 1800,
-  moonPosition = [18, 17, -42],
-  moonRadius = 3.4,
-  topColor = '#020512',
-  horizonColor = '#1c2954',
+  moonPosition = [12, 22, -52],
+  moonRadius = 3.6,
+  topColor = '#040714',
+  horizonColor = '#1c264a',
 }: NightSkyProps) {
   const starsRef = useRef<THREE.Points>(null);
+
+  const moonTexture = useMemo(() => createMoonTexture(), []);
+  useEffect(() => {
+    return () => {
+      moonTexture.dispose();
+    };
+  }, [moonTexture]);
 
   const skyUniforms = useMemo(
     () => ({
       uTopColor: { value: new THREE.Color(topColor) },
-      uMidColor: { value: new THREE.Color('#0b1433') },
+      uMidColor: { value: new THREE.Color('#0c142e') },
       uHorizonColor: { value: new THREE.Color(horizonColor) },
     }),
     [topColor, horizonColor]
@@ -61,21 +69,21 @@ export function NightSky({
     const colors = new Float32Array(starCount * 3);
     const palette = [
       new THREE.Color('#ffffff'),
-      new THREE.Color('#dbeafe'),
-      new THREE.Color('#fef3c7'),
-      new THREE.Color('#f5d0fe'),
+      new THREE.Color('#cfe4ff'),
+      new THREE.Color('#fff2cc'),
+      new THREE.Color('#e8d5ff'),
     ];
 
     for (let i = 0; i < starCount; i++) {
-      const radius = 55 + rng() * 45;
+      const radius = 58 + rng() * 48;
       const theta = rng() * Math.PI * 2;
-      const phi = Math.acos(0.08 + rng() * 0.92);
+      const phi = Math.acos(0.06 + rng() * 0.94);
       positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = radius * Math.cos(phi);
       positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
 
       const c = palette[Math.floor(rng() * palette.length)];
-      const brightness = 0.65 + rng() * 0.35;
+      const brightness = 0.55 + rng() * 0.45;
       colors[i * 3] = c.r * brightness;
       colors[i * 3 + 1] = c.g * brightness;
       colors[i * 3 + 2] = c.b * brightness;
@@ -86,10 +94,10 @@ export function NightSky({
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 0.38,
+      size: 0.34,
       vertexColors: true,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.88,
       depthWrite: false,
       sizeAttenuation: true,
     });
@@ -97,17 +105,24 @@ export function NightSky({
     return { starGeometry: geo, starMaterial: mat };
   }, [starCount]);
 
+  useEffect(() => {
+    return () => {
+      starGeometry.dispose();
+      starMaterial.dispose();
+    };
+  }, [starGeometry, starMaterial]);
+
   useFrame((state, delta) => {
-    if (!starsRef.current) return;
-    starsRef.current.rotation.y += delta * 0.008;
+    if (document.hidden || !starsRef.current) return;
+    starsRef.current.rotation.y += delta * 0.005;
     const mat = starsRef.current.material as THREE.PointsMaterial;
-    mat.opacity = 0.8 + Math.sin(state.clock.elapsedTime * 1.1) * 0.14;
+    mat.opacity = 0.78 + Math.sin(state.clock.elapsedTime * 0.9) * 0.12;
   });
 
   return (
     <group>
       <mesh name="sky-dome">
-        <sphereGeometry args={[120, 32, 24]} />
+        <sphereGeometry args={[128, 32, 24]} />
         <shaderMaterial
           vertexShader={skyVertexShader}
           fragmentShader={skyFragmentShader}
@@ -120,33 +135,37 @@ export function NightSky({
       <points ref={starsRef} geometry={starGeometry} material={starMaterial} />
 
       <group position={moonPosition} name="moon-group">
+        {/* Cratered photorealistic lunar disc */}
         <mesh>
-          <sphereGeometry args={[moonRadius, 40, 40]} />
+          <sphereGeometry args={[moonRadius, 48, 48]} />
           <meshStandardMaterial
-            color="#fff9eb"
-            emissive="#ffeab8"
-            emissiveIntensity={1.55}
-            roughness={0.75}
-            toneMapped={false}
+            map={moonTexture}
+            emissiveMap={moonTexture}
+            emissive="#f6ead0"
+            emissiveIntensity={0.95}
+            roughness={0.95}
+            metalness={0}
           />
         </mesh>
+        {/* Subtle inner atmospheric halo */}
         <mesh>
-          <sphereGeometry args={[moonRadius * 1.48, 32, 32]} />
+          <sphereGeometry args={[moonRadius * 1.28, 32, 32]} />
           <meshBasicMaterial
-            color="#ffe4b5"
+            color="#f5e1b8"
             transparent
-            opacity={0.18}
+            opacity={0.14}
             side={THREE.BackSide}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
         </mesh>
+        {/* Wide soft moonlight scattering */}
         <mesh>
-          <sphereGeometry args={[moonRadius * 2.1, 24, 24]} />
+          <sphereGeometry args={[moonRadius * 1.85, 24, 24]} />
           <meshBasicMaterial
-            color="#b7d3ff"
+            color="#9cbbe8"
             transparent
-            opacity={0.07}
+            opacity={0.055}
             side={THREE.BackSide}
             depthWrite={false}
             blending={THREE.AdditiveBlending}

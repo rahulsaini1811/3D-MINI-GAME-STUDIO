@@ -41,7 +41,7 @@ export function AmbientParticles({
   }, [count, radius, height]);
 
   useFrame((state) => {
-    if (!pointsRef.current) return;
+    if (document.hidden || !pointsRef.current) return;
     const pos = pointsRef.current.geometry.attributes.position as THREE.BufferAttribute;
     const arr = pos.array as Float32Array;
     const t = state.clock.elapsedTime;
