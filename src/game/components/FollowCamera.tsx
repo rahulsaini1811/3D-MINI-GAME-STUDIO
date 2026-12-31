@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePlayableGameStore } from '../usePlayableGameStore';
-import { cameraBasis, WORLD_POSITIONS } from '../worldLayout';
+import { cameraBasis, type VehicleTransform, WORLD_POSITIONS } from '../worldLayout';
 
 interface FollowCameraProps {
-  boatPosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
-  balloonYRef: React.MutableRefObject<number>;
+  boatTransformRef: React.MutableRefObject<VehicleTransform>;
+  balloonTransformRef: React.MutableRefObject<VehicleTransform>;
 }
 
-export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
+export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCameraProps) {
   const { camera, gl } = useThree();
   const orbitYawRef = useRef(0);
   const orbitPitchRef = useRef(0.28);
@@ -104,19 +104,26 @@ export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
     const desiredPos = new THREE.Vector3();
 
     if (s.mode === 'boat') {
-      const { x, z, yaw: boatYaw } = boatPosRef.current;
-      desiredTarget.set(x, 1.35, z);
-      const dist = 6.8 * s.cameraZoom;
-      const a = boatYaw + yaw;
-      desiredPos.set(x + Math.sin(a) * dist, 2.5 + pitch * 4.5, z + Math.cos(a) * dist);
-    } else if (s.mode === 'balloon') {
-      const by = balloonYRef.current;
-      desiredTarget.set(WORLD_POSITIONS.balloon.x, by + 1.8, WORLD_POSITIONS.balloon.z);
-      const dist = 12.5 * s.cameraZoom;
+      // Front-3/4 camera looking straight into the two boat passenger seats (never clips hull)
+      const bt = boatTransformRef.current;
+      desiredTarget.set(bt.x, bt.y + 1.05, bt.z);
+      const dist = 5.4 * s.cameraZoom;
+      const a = bt.ry + 0.32 + yaw;
       desiredPos.set(
-        WORLD_POSITIONS.balloon.x + Math.sin(yaw) * dist,
-        by + 4.2 + pitch * 5.2,
-        WORLD_POSITIONS.balloon.z + Math.cos(yaw) * dist
+        bt.x + Math.sin(a) * dist,
+        bt.y + 2.15 + pitch * 3.2,
+        bt.z + Math.cos(a) * dist
+      );
+    } else if (s.mode === 'balloon') {
+      // Clear front-3/4 view straight into the wicker basket passenger seats & characters
+      const bl = balloonTransformRef.current;
+      desiredTarget.set(bl.x, bl.y + 1.05, bl.z);
+      const dist = 6.2 * s.cameraZoom;
+      const a = bl.ry + 0.25 + yaw;
+      desiredPos.set(
+        bl.x + Math.sin(a) * dist,
+        bl.y + 2.25 + pitch * 3.4,
+        bl.z + Math.cos(a) * dist
       );
     } else if (s.mode === 'campfire') {
       // Front-3/4 cinematic view tailored for each cozy sofa pose!

@@ -7,16 +7,98 @@ import { createSeededRandom } from '@/utils/device';
 import {
   createSofaFabricPBR,
   createSoftGlowSprite,
+  createWickerBasketPBR,
   createWoodLogPBR,
   createWovenRugTexture,
 } from '../pbrTextures';
 import { usePlayableGameStore } from '../usePlayableGameStore';
-import { SOFA_METRICS, WORLD_POSITIONS } from '../worldLayout';
+import {
+  BALLOON_METRICS,
+  BOAT_METRICS,
+  SOFA_METRICS,
+  type VehicleTransform,
+  WORLD_POSITIONS,
+} from '../worldLayout';
 
 interface InteractiveRidesProps {
-  boatPosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
-  balloonYRef: React.MutableRefObject<number>;
+  boatTransformRef: React.MutableRefObject<VehicleTransform>;
+  balloonTransformRef: React.MutableRefObject<VehicleTransform>;
   settings: QualitySettings;
+}
+
+/**
+ * Reusable individual upholstered passenger seat for both the Hot Air Balloon & Boat.
+ */
+function PassengerSeat({
+  position,
+  floorY,
+  seatTopY,
+  fabricPBR,
+  accentColor,
+  cushionGeo,
+  backGeo,
+  armGeo,
+}: {
+  position: [number, number, number];
+  floorY: number;
+  seatTopY: number;
+  fabricPBR: ReturnType<typeof createSofaFabricPBR>;
+  accentColor: string;
+  cushionGeo: THREE.BufferGeometry;
+  backGeo: THREE.BufferGeometry;
+  armGeo: THREE.BufferGeometry;
+}) {
+  const pedestalH = seatTopY - floorY - 0.14;
+  return (
+    <group position={position}>
+      {/* Solid varnished wood base pedestal sitting flush on floorY */}
+      <mesh position={[0, floorY + pedestalH / 2, -0.02]} castShadow receiveShadow>
+        <boxGeometry args={[0.58, pedestalH, 0.56]} />
+        <meshStandardMaterial color="#4e321e" roughness={0.72} />
+      </mesh>
+      {/* Plush beveled fabric seat cushion (top = seatTopY) */}
+      <mesh
+        position={[0, seatTopY - 0.08, 0.02]}
+        geometry={cushionGeo}
+        castShadow
+        receiveShadow
+      >
+        <meshPhysicalMaterial
+          map={fabricPBR.map}
+          bumpMap={fabricPBR.bumpMap}
+          bumpScale={0.015}
+          roughnessMap={fabricPBR.roughnessMap}
+          color={accentColor}
+          sheen={0.55}
+          sheenColor="#fff8ee"
+        />
+      </mesh>
+      {/* Cushioned backrest */}
+      <mesh
+        position={[0, seatTopY + 0.34, -0.28]}
+        rotation={[-0.08, 0, 0]}
+        geometry={backGeo}
+        castShadow
+        receiveShadow
+      >
+        <meshPhysicalMaterial
+          map={fabricPBR.map}
+          bumpMap={fabricPBR.bumpMap}
+          bumpScale={0.015}
+          roughnessMap={fabricPBR.roughnessMap}
+          color={accentColor}
+          sheen={0.55}
+          sheenColor="#fff8ee"
+        />
+      </mesh>
+      {/* Small armrests */}
+      {[-0.35, 0.35].map((ax) => (
+        <mesh key={ax} position={[ax, seatTopY + 0.16, -0.02]} geometry={armGeo} castShadow>
+          <meshStandardMaterial color="#6a4326" roughness={0.58} metalness={0.05} />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 const flameVertexShader = /* glsl */ `
@@ -44,13 +126,18 @@ const flameFragmentShader = /* glsl */ `
   }
 `;
 
-export function InteractiveRides({ boatPosRef, balloonYRef, settings }: InteractiveRidesProps) {
+export function InteractiveRides({
+  boatTransformRef,
+  balloonTransformRef,
+  settings,
+}: InteractiveRidesProps) {
   const mode = usePlayableGameStore((s) => s.mode);
   const interactWithZone = usePlayableGameStore((s) => s.interactWithZone);
 
   const boatRef = useRef<THREE.Group>(null);
   const boatAngleRef = useRef(0.55);
   const balloonRef = useRef<THREE.Group>(null);
+  const burnerLightRef = useRef<THREE.PointLight>(null);
   const flameLightRef = useRef<THREE.PointLight>(null);
   const stonesMeshRef = useRef<THREE.InstancedMesh>(null);
   const embersRef = useRef<THREE.Points>(null);
@@ -58,18 +145,22 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
 
   // Reusable PBR textures scaled to active graphics profile
   const sofaPBR = useMemo(() => createSofaFabricPBR(settings.textureSize, 3), [settings.textureSize]);
+  const wickerPBR = useMemo(() => createWickerBasketPBR(settings.textureSize), [settings.textureSize]);
   const woodPBR = useMemo(() => createWoodLogPBR(settings.textureSize), [settings.textureSize]);
   const rugTex = useMemo(() => createWovenRugTexture(), []);
   const glowSprite = useMemo(() => createSoftGlowSprite(), []);
 
-  // Plush rounded sofa geometries (disposed cleanly on unmount)
+  // Reusable beveled geometries (sofa + vehicle seats) disposed cleanly on unmount
   const sofaGeos = useMemo(() => {
     const base = new RoundedBoxGeometry(SOFA_METRICS.seatWidth + 0.18, 0.24, 0.92, 4, 0.06);
     const cushion = new RoundedBoxGeometry(1.36, 0.2, 0.78, 5, 0.08);
     const back = new RoundedBoxGeometry(SOFA_METRICS.seatWidth + 0.18, 0.84, 0.26, 5, 0.1);
     const arm = new RoundedBoxGeometry(0.26, 0.56, 0.92, 4, 0.09);
     const pillow = new RoundedBoxGeometry(0.42, 0.36, 0.16, 4, 0.07);
-    return { base, cushion, back, arm, pillow };
+    const vCushion = new RoundedBoxGeometry(0.68, 0.16, 0.62, 4, 0.06);
+    const vBack = new RoundedBoxGeometry(0.68, 0.62, 0.16, 4, 0.06);
+    const vArm = new RoundedBoxGeometry(0.08, 0.09, 0.52, 3, 0.03);
+    return { base, cushion, back, arm, pillow, vCushion, vBack, vArm };
   }, []);
 
   // Flame shader materials (3 layered tongues for realistic fire without white blowout)
@@ -153,6 +244,7 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
   useEffect(() => {
     return () => {
       sofaPBR.dispose();
+      wickerPBR.dispose();
       woodPBR.dispose();
       rugTex.dispose();
       glowSprite.dispose();
@@ -161,7 +253,17 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
       emberData.geo.dispose();
       smokeData.geo.dispose();
     };
-  }, [sofaPBR, woodPBR, rugTex, glowSprite, sofaGeos, flameMats, emberData.geo, smokeData.geo]);
+  }, [
+    sofaPBR,
+    wickerPBR,
+    woodPBR,
+    rugTex,
+    glowSprite,
+    sofaGeos,
+    flameMats,
+    emberData.geo,
+    smokeData.geo,
+  ]);
 
   const stripeColors = useMemo(
     () => ['#c83e4d', '#e8b948', '#2c6fb8', '#30855f', '#7e4e9d', '#d97838'],
@@ -173,43 +275,61 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
 
-    // Romantic Boat sailing loop around the cove when boarded
+    // Romantic Boat sailing loop around the cove with lockstep transform sync
     if (mode === 'boat') {
-      boatAngleRef.current += dt * 0.2;
-      const r = 19.6;
+      boatAngleRef.current += dt * 0.18;
+      const r = 19.8;
       const bx = Math.cos(boatAngleRef.current) * r;
       const bz = Math.sin(boatAngleRef.current) * r;
-      const nextYaw = -boatAngleRef.current;
-      boatPosRef.current = { x: bx, z: bz, yaw: nextYaw };
+      const by = 0.1 + Math.sin(t * 1.9) * 0.055;
+      const rx = Math.sin(t * 1.35) * 0.025;
+      const ry = -boatAngleRef.current;
+      const rz = Math.sin(t * 1.7) * 0.032;
+      boatTransformRef.current = { x: bx, y: by, z: bz, rx, ry, rz };
       if (boatRef.current) {
-        boatRef.current.position.set(bx, 0.14 + Math.sin(t * 1.9) * 0.055, bz);
-        boatRef.current.rotation.y = nextYaw;
-        boatRef.current.rotation.z = Math.sin(t * 1.7) * 0.035;
+        boatRef.current.position.set(bx, by, bz);
+        boatRef.current.rotation.set(rx, ry, rz);
       }
     } else {
-      boatPosRef.current = {
+      const by = 0.1 + Math.sin(t * 1.7) * 0.045;
+      const rx = Math.sin(t * 1.2) * 0.018;
+      const ry = -0.6;
+      const rz = Math.sin(t * 1.5) * 0.025;
+      boatTransformRef.current = {
         x: WORLD_POSITIONS.boatRest.x,
+        y: by,
         z: WORLD_POSITIONS.boatRest.z,
-        yaw: -0.6,
+        rx,
+        ry,
+        rz,
       };
       if (boatRef.current) {
-        boatRef.current.position.set(
-          WORLD_POSITIONS.boatRest.x,
-          0.14 + Math.sin(t * 1.8) * 0.045,
-          WORLD_POSITIONS.boatRest.z
-        );
-        boatRef.current.rotation.y = -0.6;
-        boatRef.current.rotation.z = Math.sin(t * 1.5) * 0.03;
+        boatRef.current.position.set(WORLD_POSITIONS.boatRest.x, by, WORLD_POSITIONS.boatRest.z);
+        boatRef.current.rotation.set(rx, ry, rz);
       }
     }
 
-    // Hot Air Balloon lift
+    // Hot Air Balloon lift & gentle realistic sway with lockstep transform sync
     const targetY =
-      mode === 'balloon' ? 11.2 + Math.sin(t * 0.85) * 0.6 : 1.15 + Math.sin(t * 1.2) * 0.22;
-    balloonYRef.current = THREE.MathUtils.lerp(balloonYRef.current, targetY, dt * 1.2);
+      mode === 'balloon' ? 11.4 + Math.sin(t * 0.85) * 0.55 : 0.72 + Math.sin(t * 1.2) * 0.16;
+    const nextY = THREE.MathUtils.lerp(balloonTransformRef.current.y, targetY, dt * 1.25);
+    const swayRx = Math.sin(t * 0.65) * (mode === 'balloon' ? 0.028 : 0.01);
+    const swayRy = Math.sin(t * 0.28) * 0.12;
+    const swayRz = Math.cos(t * 0.58) * (mode === 'balloon' ? 0.032 : 0.012);
+    balloonTransformRef.current = {
+      x: WORLD_POSITIONS.balloon.x,
+      y: nextY,
+      z: WORLD_POSITIONS.balloon.z,
+      rx: swayRx,
+      ry: swayRy,
+      rz: swayRz,
+    };
     if (balloonRef.current) {
-      balloonRef.current.position.y = balloonYRef.current;
-      balloonRef.current.rotation.y = Math.sin(t * 0.3) * 0.12;
+      balloonRef.current.position.set(WORLD_POSITIONS.balloon.x, nextY, WORLD_POSITIONS.balloon.z);
+      balloonRef.current.rotation.set(swayRx, swayRy, swayRz);
+    }
+    if (burnerLightRef.current) {
+      burnerLightRef.current.intensity = 5.4 + Math.sin(t * 8.5) * 1.2;
     }
 
     // Update campfire shader flames & warm flickering light (balanced — no white blowout!)
@@ -260,7 +380,7 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
   return (
     <group name="interactive-rides">
       {/* Wooden pier / dock leading to the fairy boat */}
-      <group position={[13.6, 0.24, 7.2]} rotation={[0, -0.65, 0]}>
+      <group position={[13.6, 0.36, 7.2]} rotation={[0, -0.65, 0]}>
         <mesh receiveShadow castShadow>
           <boxGeometry args={[3.6, 0.22, 1.8]} />
           <meshStandardMaterial
@@ -278,95 +398,220 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
         ))}
       </group>
 
-      {/* Romantic Fairy Boat */}
+      {/* Romantic Fairy Boat with sculpted interior & 2 individual upholstered passenger seats */}
       <group
         ref={boatRef}
-        position={[WORLD_POSITIONS.boatRest.x, 0.14, WORLD_POSITIONS.boatRest.z]}
+        position={[WORLD_POSITIONS.boatRest.x, 0.1, WORLD_POSITIONS.boatRest.z]}
         onClick={(e) => {
           e.stopPropagation();
           interactWithZone('boat');
         }}
         name="romantic-fairy-boat"
       >
-        <mesh position={[0, 0.22, 0]} scale={[1.15, 0.55, 2.0]} castShadow>
-          <cylinderGeometry args={[0.92, 0.58, 0.95, 20]} />
-          <meshPhysicalMaterial color="#125849" roughness={0.48} clearcoat={0.28} />
+        {/* Outer painted emerald hull */}
+        <mesh position={[0, 0.16, 0]} scale={[1.18, 0.56, 2.02]} castShadow receiveShadow>
+          <cylinderGeometry args={[1.0, 0.62, 1.0, 24]} />
+          <meshPhysicalMaterial color="#125849" roughness={0.44} clearcoat={0.32} />
         </mesh>
-        <mesh position={[0, 0.42, 0]}>
-          <boxGeometry args={[1.6, 0.1, 0.48]} />
+        {/* Inner varnished teak wooden deck floor (top = BOAT_METRICS.floorY = 0.24) */}
+        <mesh position={[0, BOAT_METRICS.floorY - 0.04, 0]} scale={[1.08, 1.0, 1.88]} receiveShadow>
+          <cylinderGeometry args={[0.92, 0.86, 0.08, 24]} />
           <meshStandardMaterial
             map={woodPBR.map}
             bumpMap={woodPBR.bumpMap}
-            bumpScale={0.02}
-            roughness={0.78}
-            color="#d8bea0"
+            bumpScale={0.025}
+            roughness={0.72}
+            color="#d8be9e"
           />
         </mesh>
+        {/* Wooden gunwale side rim trim */}
+        <mesh position={[0, 0.48, 0]} scale={[1.16, 1, 1.98]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.97, 0.055, 8, 32]} />
+          <meshStandardMaterial color="#6e472b" roughness={0.62} />
+        </mesh>
+
+        {/* Two comfortable individual upholstered passenger seats facing forward (+Z) */}
+        <PassengerSeat
+          position={[BOAT_METRICS.leftSeatX, 0, BOAT_METRICS.seatZ]}
+          floorY={BOAT_METRICS.floorY}
+          seatTopY={BOAT_METRICS.seatTopY}
+          fabricPBR={sofaPBR}
+          accentColor="#f8f3eb"
+          cushionGeo={sofaGeos.vCushion}
+          backGeo={sofaGeos.vBack}
+          armGeo={sofaGeos.vArm}
+        />
+        <PassengerSeat
+          position={[BOAT_METRICS.rightSeatX, 0, BOAT_METRICS.seatZ]}
+          floorY={BOAT_METRICS.floorY}
+          seatTopY={BOAT_METRICS.seatTopY}
+          fabricPBR={sofaPBR}
+          accentColor="#f6e7ec"
+          cushionGeo={sofaGeos.vCushion}
+          backGeo={sofaGeos.vBack}
+          armGeo={sofaGeos.vArm}
+        />
+
+        {/* Wooden footrest bar directly in front of both seats */}
+        <mesh position={[0, BOAT_METRICS.floorY + 0.03, 0.42]} receiveShadow>
+          <boxGeometry args={[1.45, 0.06, 0.28]} />
+          <meshStandardMaterial color="#8c5c38" roughness={0.78} />
+        </mesh>
+
+        {/* Warm fairy light orbs around boat rim */}
         {Array.from({ length: 12 }, (_, i) => {
           const a = (i / 12) * Math.PI * 2;
           return (
-            <mesh key={i} position={[Math.cos(a) * 1.02, 0.5, Math.sin(a) * 1.72]}>
-              <sphereGeometry args={[0.075, 10, 10]} />
-              <meshStandardMaterial
-                color="#fff6e0"
-                emissive="#ffd585"
-                emissiveIntensity={1.55}
-              />
+            <mesh key={i} position={[Math.cos(a) * 1.12, 0.56, Math.sin(a) * 1.88]}>
+              <sphereGeometry args={[0.07, 10, 10]} />
+              <meshStandardMaterial color="#fff6e0" emissive="#ffd585" emissiveIntensity={1.45} />
             </mesh>
           );
         })}
-        {[-0.85, 0.85].map((x) => (
-          <group key={x} position={[x, 1.15, -1.0]}>
+
+        {/* Dual warm lantern poles near the stern */}
+        {[-0.92, 0.92].map((x) => (
+          <group key={x} position={[x, 1.15, -1.2]}>
             <mesh>
-              <cylinderGeometry args={[0.04, 0.05, 1.8, 8]} />
+              <cylinderGeometry args={[0.038, 0.048, 1.65, 8]} />
               <meshStandardMaterial color="#5f3f26" roughness={0.85} />
             </mesh>
-            <mesh position={[0, 0.95, 0]}>
-              <sphereGeometry args={[0.14, 12, 12]} />
-              <meshStandardMaterial
-                color="#fff5d9"
-                emissive="#ffd080"
-                emissiveIntensity={1.6}
-              />
+            <mesh position={[0, 0.88, 0]}>
+              <sphereGeometry args={[0.13, 12, 12]} />
+              <meshStandardMaterial color="#fff5d9" emissive="#ffd080" emissiveIntensity={1.5} />
             </mesh>
           </group>
         ))}
+        {/* Soft warm interior boat light */}
+        <pointLight position={[0, 1.65, -0.2]} intensity={3.8} distance={7.5} decay={2} color="#ffd89e" />
       </group>
 
-      {/* Smooth Glossy Hot Air Balloon */}
+      {/* --- HOT AIR BALLOON WITH HAND-WOVEN WICKER BASKET & 2 PASSENGER SEATS --- */}
       <group
         ref={balloonRef}
-        position={[WORLD_POSITIONS.balloon.x, 1.15, WORLD_POSITIONS.balloon.z]}
+        position={[WORLD_POSITIONS.balloon.x, 0.72, WORLD_POSITIONS.balloon.z]}
         onClick={(e) => {
           e.stopPropagation();
           interactWithZone('balloon');
         }}
         name="hot-air-balloon"
       >
-        <mesh position={[0, 0.55, 0]} castShadow>
-          <boxGeometry args={[1.45, 1.05, 1.45]} />
+        {/* Solid wooden interior floor deck (top = BALLOON_METRICS.floorY = 0.14) */}
+        <mesh position={[0, BALLOON_METRICS.floorY / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[BALLOON_METRICS.width, BALLOON_METRICS.floorY, BALLOON_METRICS.depth]} />
           <meshStandardMaterial
             map={woodPBR.map}
             bumpMap={woodPBR.bumpMap}
-            bumpScale={0.04}
-            color="#a97d52"
-            roughness={0.92}
+            bumpScale={0.03}
+            color="#a98055"
+            roughness={0.84}
           />
         </mesh>
-        {[
-          [-0.6, 1.5, -0.6],
-          [0.6, 1.5, -0.6],
-          [-0.6, 1.5, 0.6],
-          [0.6, 1.5, 0.6],
-        ].map(([x, y, z], i) => (
-          <mesh key={i} position={[x, y, z]}>
-            <cylinderGeometry args={[0.018, 0.018, 1.25, 6]} />
-            <meshStandardMaterial color="#5c4033" roughness={0.9} />
+
+        {/* Woven wicker basket walls (back & sides higher, front lowered slightly for clear seating visibility) */}
+        {/* Back wall */}
+        <mesh position={[0, BALLOON_METRICS.wallHeight / 2 + 0.08, -BALLOON_METRICS.depth / 2 + 0.07]} castShadow receiveShadow>
+          <boxGeometry args={[BALLOON_METRICS.width, BALLOON_METRICS.wallHeight, 0.14]} />
+          <meshStandardMaterial
+            map={wickerPBR.map}
+            bumpMap={wickerPBR.bumpMap}
+            bumpScale={0.04}
+            roughnessMap={wickerPBR.roughnessMap}
+          />
+        </mesh>
+        {/* Front low safety wall (keeps feet/legs visible from front-3/4 camera) */}
+        <mesh position={[0, 0.34, BALLOON_METRICS.depth / 2 - 0.07]} castShadow receiveShadow>
+          <boxGeometry args={[BALLOON_METRICS.width, 0.42, 0.14]} />
+          <meshStandardMaterial
+            map={wickerPBR.map}
+            bumpMap={wickerPBR.bumpMap}
+            bumpScale={0.04}
+            roughnessMap={wickerPBR.roughnessMap}
+          />
+        </mesh>
+        {/* Left & Right side walls */}
+        {[-BALLOON_METRICS.width / 2 + 0.07, BALLOON_METRICS.width / 2 - 0.07].map((x) => (
+          <mesh key={x} position={[x, 0.48, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.14, 0.72, BALLOON_METRICS.depth]} />
+            <meshStandardMaterial
+              map={wickerPBR.map}
+              bumpMap={wickerPBR.bumpMap}
+              bumpScale={0.04}
+              roughnessMap={wickerPBR.roughnessMap}
+            />
           </mesh>
         ))}
-        {/* Smooth high-segment envelope with soft satin sheen */}
-        <mesh position={[0, 3.65, 0]} castShadow>
-          <sphereGeometry args={[2.25, 28, 24]} />
+
+        {/* Padded leather safety railing framing the top of the basket */}
+        <mesh position={[0, 0.96, -BALLOON_METRICS.depth / 2 + 0.07]}>
+          <boxGeometry args={[BALLOON_METRICS.width + 0.08, 0.09, 0.18]} />
+          <meshStandardMaterial color="#4a2816" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.78, BALLOON_METRICS.depth / 2 - 0.07]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.032, 0.032, BALLOON_METRICS.width, 10]} />
+          <meshStandardMaterial color="#d4a548" metalness={0.78} roughness={0.28} />
+        </mesh>
+        {/* Brass safety stanchion posts + corner fairy lights */}
+        {[
+          [-1.02, -0.92],
+          [1.02, -0.92],
+          [-1.02, 0.92],
+          [1.02, 0.92],
+        ].map(([x, z], i) => (
+          <group key={i} position={[x, 0, z]}>
+            <mesh position={[0, 1.38, 0]}>
+              <cylinderGeometry args={[0.025, 0.025, 2.5, 8]} />
+              <meshStandardMaterial color="#8c6844" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 1.0, 0]}>
+              <sphereGeometry args={[0.075, 10, 10]} />
+              <meshStandardMaterial color="#fff7df" emissive="#ffd17a" emissiveIntensity={1.55} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Two comfortable individual passenger seats inside the wicker basket */}
+        <PassengerSeat
+          position={[BALLOON_METRICS.leftSeatX, 0, BALLOON_METRICS.seatZ]}
+          floorY={BALLOON_METRICS.floorY}
+          seatTopY={BALLOON_METRICS.seatTopY}
+          fabricPBR={sofaPBR}
+          accentColor="#fbf5eb"
+          cushionGeo={sofaGeos.vCushion}
+          backGeo={sofaGeos.vBack}
+          armGeo={sofaGeos.vArm}
+        />
+        <PassengerSeat
+          position={[BALLOON_METRICS.rightSeatX, 0, BALLOON_METRICS.seatZ]}
+          floorY={BALLOON_METRICS.floorY}
+          seatTopY={BALLOON_METRICS.seatTopY}
+          fabricPBR={sofaPBR}
+          accentColor="#f8e8ee"
+          cushionGeo={sofaGeos.vCushion}
+          backGeo={sofaGeos.vBack}
+          armGeo={sofaGeos.vArm}
+        />
+
+        {/* Overhead burner assembly & soft warm illumination inside the basket */}
+        <mesh position={[0, 2.5, 0]}>
+          <cylinderGeometry args={[0.24, 0.16, 0.24, 12]} />
+          <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 2.75, 0]} material={flameMats[1]}>
+          <coneGeometry args={[0.28, 0.62, 10, 4, true]} />
+        </mesh>
+        <pointLight
+          ref={burnerLightRef}
+          position={[0, 2.35, 0.15]}
+          intensity={5.4}
+          distance={9}
+          decay={2}
+          color="#ffaa55"
+        />
+
+        {/* Smooth satin balloon envelope above the basket */}
+        <mesh position={[0, 4.95, 0]} castShadow>
+          <sphereGeometry args={[2.35, 28, 24]} />
           <meshPhysicalMaterial color="#f5efe6" roughness={0.36} clearcoat={0.22} />
         </mesh>
         {stripeColors.map((col, idx) => {
@@ -374,10 +619,10 @@ export function InteractiveRides({ boatPosRef, balloonYRef, settings }: Interact
           return (
             <mesh
               key={col}
-              position={[Math.cos(a) * 0.25, 3.65, Math.sin(a) * 0.25]}
+              position={[Math.cos(a) * 0.25, 4.95, Math.sin(a) * 0.25]}
               rotation={[0, a, 0]}
             >
-              <sphereGeometry args={[2.28, 14, 18, 0, Math.PI / 3, 0.2, Math.PI - 0.5]} />
+              <sphereGeometry args={[2.38, 14, 18, 0, Math.PI / 3, 0.2, Math.PI - 0.5]} />
               <meshPhysicalMaterial color={col} roughness={0.36} clearcoat={0.25} />
             </mesh>
           );

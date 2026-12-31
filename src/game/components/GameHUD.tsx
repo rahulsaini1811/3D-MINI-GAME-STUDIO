@@ -160,6 +160,8 @@ export function GameHUD() {
   const mode = usePlayableGameStore((s) => s.mode);
   const sofaPose = usePlayableGameStore((s) => s.sofaPose);
   const setSofaPose = usePlayableGameStore((s) => s.setSofaPose);
+  const vehicleSeated = usePlayableGameStore((s) => s.vehicleSeated);
+  const toggleVehicleSeated = usePlayableGameStore((s) => s.toggleVehicleSeated);
   const nearbyZone = usePlayableGameStore((s) => s.nearbyZone);
 
   const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
@@ -376,6 +378,18 @@ export function GameHUD() {
                 {pose.label}
               </button>
             ))}
+          </div>
+        )}
+
+        {(mode === 'boat' || mode === 'balloon') && (
+          <div className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-xl">
+            <button
+              type="button"
+              onClick={toggleVehicleSeated}
+              className="px-4 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-sky-500/80 to-pink-500/80 text-white hover:brightness-110 transition cursor-pointer"
+            >
+              {vehicleSeated ? 'Stand Up' : 'Sit Down'}
+            </button>
           </div>
         )}
 

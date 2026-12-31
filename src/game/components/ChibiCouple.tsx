@@ -5,7 +5,13 @@ import * as THREE from 'three';
 import { createKnitTexture } from '../pbrTextures';
 import type { SofaPose } from '../types';
 import { usePlayableGameStore } from '../usePlayableGameStore';
-import { SOFA_METRICS, WORLD_POSITIONS } from '../worldLayout';
+import {
+  BALLOON_METRICS,
+  BOAT_METRICS,
+  SOFA_METRICS,
+  type VehicleTransform,
+  WORLD_POSITIONS,
+} from '../worldLayout';
 
 interface CharacterProps {
   variant: 'boy' | 'girl';
@@ -13,6 +19,8 @@ interface CharacterProps {
   baseRotationY?: number;
   walking: boolean;
   sitting: boolean;
+  vehicleMode: 'boat' | 'balloon' | null;
+  vehicleSeated: boolean;
   sofaSit: boolean;
   sofaPose: SofaPose;
   holdingHandsOnSofa: boolean;
@@ -31,6 +39,8 @@ function CharacterRig({
   baseRotationY = 0,
   walking,
   sitting,
+  vehicleMode,
+  vehicleSeated,
   sofaSit,
   sofaPose,
   holdingHandsOnSofa,
@@ -249,6 +259,69 @@ function CharacterRig({
           rArmRz = -0.1;
         }
       }
+    } else if (vehicleMode === 'balloon') {
+      if (vehicleSeated) {
+        px = isGirl ? BALLOON_METRICS.rightSeatX : BALLOON_METRICS.leftSeatX;
+        py = BALLOON_METRICS.seatTopY;
+        pz = BALLOON_METRICS.seatZ;
+        ry = isGirl ? -0.06 : 0.06;
+        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
+        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
+        headRx = 0.06 + Math.sin(t * 0.9) * 0.025;
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+        // Relaxed arms resting softly on armrests/laps
+        lArmRx = -0.62;
+        lArmRz = -0.14;
+        rArmRx = -0.62;
+        rArmRz = 0.14;
+      } else {
+        // Smooth transition to standing inside the wicker basket behind the rail
+        px = isGirl ? BALLOON_METRICS.rightSeatX : BALLOON_METRICS.leftSeatX;
+        py = BALLOON_METRICS.standHipY;
+        pz = BALLOON_METRICS.standZ;
+        ry = 0;
+        torsoRx = Math.sin(t * 1.7) * 0.015;
+        lArmRx = -0.45;
+        rArmRx = -0.45;
+      }
+    } else if (vehicleMode === 'boat') {
+      if (vehicleSeated) {
+        px = isGirl ? BOAT_METRICS.rightSeatX : BOAT_METRICS.leftSeatX;
+        py = BOAT_METRICS.seatTopY;
+        pz = BOAT_METRICS.seatZ;
+        ry = isGirl ? -0.06 : 0.06;
+        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
+        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.1;
+        headRx = 0.05 + Math.sin(t * 0.9) * 0.02;
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+        // Inner hands close together, outer arms relaxed on armrests
+        if (!isGirl) {
+          rArmRx = -0.82;
+          rArmRz = 0.42;
+          lArmRx = -0.6;
+          lArmRz = -0.14;
+        } else {
+          lArmRx = -0.82;
+          lArmRz = -0.42;
+          rArmRx = -0.6;
+          rArmRz = 0.14;
+        }
+      } else {
+        // Smooth transition to standing on the teak boat deck
+        px = isGirl ? BOAT_METRICS.rightSeatX : BOAT_METRICS.leftSeatX;
+        py = BOAT_METRICS.standHipY;
+        pz = BOAT_METRICS.standZ;
+        ry = 0;
+        torsoRx = Math.sin(t * 1.7) * 0.015;
+        lArmRx = 0.08;
+        rArmRx = 0.08;
+      }
     } else if (sitting) {
       py = 0.36;
       lThighRx = -Math.PI / 2 + 0.05;
@@ -333,10 +406,11 @@ function CharacterRig({
 
   return (
     <group ref={rootRef} position={[localX, STAND_HIP_Y, 0]}>
-      {/* Soft contact occlusion disc under hips when seated upright */}
-      {sofaSit && (sofaPose === 'sit' || sofaPose === 'kiss' || (sofaPose === 'lap' && !isGirl)) && (
+      {/* Soft contact occlusion disc under hips when seated on sofa, balloon seat, or boat seat */}
+      {((sofaSit && (sofaPose === 'sit' || sofaPose === 'kiss' || (sofaPose === 'lap' && !isGirl))) ||
+        (vehicleMode !== null && vehicleSeated)) && (
         <mesh position={[0, -0.008, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.28, 20]} />
+          <circleGeometry args={[0.26, 18]} />
           <meshBasicMaterial color="#3c342e" transparent opacity={0.28} depthWrite={false} />
         </mesh>
       )}
@@ -591,11 +665,11 @@ function CharacterRig({
 }
 
 interface ChibiCoupleProps {
-  boatPosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
-  balloonYRef: React.MutableRefObject<number>;
+  boatTransformRef: React.MutableRefObject<VehicleTransform>;
+  balloonTransformRef: React.MutableRefObject<VehicleTransform>;
 }
 
-export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
+export function ChibiCouple({ boatTransformRef, balloonTransformRef }: ChibiCoupleProps) {
   const groupRef = useRef<THREE.Group>(null);
   const sparklerRef = useRef<THREE.Mesh>(null);
   const joinedHeartRef = useRef<THREE.Mesh>(null);
@@ -607,6 +681,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
 
   const mode = usePlayableGameStore((s) => s.mode);
   const sofaPose = usePlayableGameStore((s) => s.sofaPose);
+  const vehicleSeated = usePlayableGameStore((s) => s.vehicleSeated);
   const isMoving = usePlayableGameStore((s) => s.isMoving);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
   const dancing = usePlayableGameStore((s) => s.dancing);
@@ -631,25 +706,23 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
     const [px, pz] = store.playerPos;
 
     if (mode === 'boat') {
-      groupRef.current.position.set(boatPosRef.current.x, 0.32, boatPosRef.current.z);
-      groupRef.current.rotation.y = boatPosRef.current.yaw;
+      const bt = boatTransformRef.current;
+      groupRef.current.position.set(bt.x, bt.y, bt.z);
+      groupRef.current.rotation.set(bt.rx, bt.ry, bt.rz);
     } else if (mode === 'balloon') {
-      groupRef.current.position.set(
-        WORLD_POSITIONS.balloon.x,
-        balloonYRef.current + 0.16,
-        WORLD_POSITIONS.balloon.z
-      );
-      groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.25) * 0.2;
+      const bl = balloonTransformRef.current;
+      groupRef.current.position.set(bl.x, bl.y, bl.z);
+      groupRef.current.rotation.set(bl.rx, bl.ry, bl.rz);
     } else if (mode === 'campfire') {
       groupRef.current.position.set(
         WORLD_POSITIONS.sofa.x,
         SOFA_METRICS.groundY,
         WORLD_POSITIONS.sofa.z
       );
-      groupRef.current.rotation.y = SOFA_METRICS.rotationY;
+      groupRef.current.rotation.set(0, SOFA_METRICS.rotationY, 0);
     } else {
       groupRef.current.position.set(px, SOFA_METRICS.groundY, pz);
-      groupRef.current.rotation.y = store.playerYaw;
+      groupRef.current.rotation.set(0, store.playerYaw, 0);
     }
 
     if (sparklerRef.current) {
@@ -665,7 +738,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
   });
 
   const sofaSit = mode === 'campfire';
-  const boatSit = mode === 'boat';
+  const vehicleMode = mode === 'boat' || mode === 'balloon' ? mode : null;
   const facingEachOther = mode === 'celebrate' || (!isMoving && mode === 'walk' && !holdingHands);
 
   return (
@@ -675,7 +748,9 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         localX={sofaSit ? -SOFA_METRICS.coupleSpacingX : -0.34}
         baseRotationY={facingEachOther ? Math.PI * 0.42 : 0}
         walking={isMoving && mode === 'walk'}
-        sitting={boatSit}
+        sitting={false}
+        vehicleMode={vehicleMode}
+        vehicleSeated={vehicleSeated}
         sofaSit={sofaSit}
         sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}
@@ -689,7 +764,9 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         localX={sofaSit ? SOFA_METRICS.coupleSpacingX : 0.34}
         baseRotationY={facingEachOther ? -Math.PI * 0.42 : 0}
         walking={isMoving && mode === 'walk'}
-        sitting={boatSit}
+        sitting={false}
+        vehicleMode={vehicleMode}
+        vehicleSeated={vehicleSeated}
         sofaSit={sofaSit}
         sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}

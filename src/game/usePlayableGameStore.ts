@@ -50,6 +50,7 @@ interface PlayableGameState {
   dancing: boolean;
   mode: GameMode;
   sofaPose: SofaPose;
+  vehicleSeated: boolean;
   joystick: JoystickInput;
 
   // Interactive world state
@@ -94,6 +95,8 @@ interface PlayableGameState {
   setNearbyZone: (zone: ZoneId | null) => void;
   setMode: (mode: GameMode) => void;
   setSofaPose: (pose: SofaPose) => void;
+  setVehicleSeated: (seated: boolean) => void;
+  toggleVehicleSeated: () => void;
   toggleHoldingHands: () => void;
   toggleDancing: () => void;
 
@@ -140,6 +143,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   dancing: false,
   mode: 'walk',
   sofaPose: 'sit',
+  vehicleSeated: true,
   joystick: { x: 0, y: 0 },
 
   nearbyZone: null,
@@ -198,6 +202,15 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setNearbyZone: (nearbyZone) => set({ nearbyZone }),
   setMode: (mode) => set({ mode, dancing: false }),
+  setVehicleSeated: (vehicleSeated) => set({ vehicleSeated }),
+  toggleVehicleSeated: () =>
+    set((s) => ({
+      vehicleSeated: !s.vehicleSeated,
+      speechBubble: !s.vehicleSeated
+        ? `Sitting comfortably together, ${s.girlNickname} 💕`
+        : `Standing up to enjoy the view! ✨`,
+      speechSpeaker: !s.vehicleSeated ? 'girl' : 'boy',
+    })),
   setSofaPose: (sofaPose) =>
     set((s) => {
       const messages: Record<SofaPose, string> = {
@@ -257,6 +270,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (zone === 'balloon') {
       set({
         mode: 'balloon',
+        vehicleSeated: true,
         speechBubble: 'Look how tiny the island is! 🎈',
         speechSpeaker: 'girl',
         heartBurstId: s.heartBurstId + 1,
@@ -264,6 +278,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (zone === 'boat') {
       set({
         mode: 'boat',
+        vehicleSeated: true,
         speechBubble: `Moonlit boat ride with my ${s.girlNickname} 🌙`,
         speechSpeaker: 'boy',
         heartBurstId: s.heartBurstId + 1,

@@ -446,6 +446,70 @@ export function createMoonTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * Hand-woven rattan wicker basket PBR maps (color + bump + roughness) for the hot air balloon basket.
+ */
+export function createWickerBasketPBR(size: number): PBRMapSet {
+  const rng = createSeededRandom(808);
+  const [colC, colCtx] = makeCanvas(size);
+  const [bmpC, bmpCtx] = makeCanvas(size);
+  const [rghC, rghCtx] = makeCanvas(size);
+
+  colCtx.fillStyle = '#5c3c22';
+  colCtx.fillRect(0, 0, size, size);
+  bmpCtx.fillStyle = '#404040';
+  bmpCtx.fillRect(0, 0, size, size);
+  rghCtx.fillStyle = '#d8d8d8';
+  rghCtx.fillRect(0, 0, size, size);
+
+  const cols = 12;
+  const rows = 16;
+  const cw = size / cols;
+  const ch = size / rows;
+
+  // Vertical wicker ribs
+  for (let c = 0; c < cols; c++) {
+    const shade = 108 + Math.floor(rng() * 24);
+    colCtx.fillStyle = `rgb(${shade + 26}, ${shade - 4}, ${shade - 36})`;
+    colCtx.fillRect(c * cw + cw * 0.14, 0, cw * 0.72, size);
+    bmpCtx.fillStyle = 'rgb(165,165,165)';
+    bmpCtx.fillRect(c * cw + cw * 0.14, 0, cw * 0.72, size);
+  }
+
+  // Horizontal woven strands alternating over/under
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const over = (r + c) % 2 === 0;
+      const shade = over ? 148 + Math.floor(rng() * 26) : 112 + Math.floor(rng() * 20);
+      colCtx.fillStyle = `rgb(${shade + 28}, ${shade - 6}, ${shade - 44})`;
+      colCtx.fillRect(c * cw, r * ch + ch * 0.15, cw, ch * 0.7);
+      // Soft shadow crease between rows
+      colCtx.fillStyle = 'rgba(32, 18, 8, 0.45)';
+      colCtx.fillRect(c * cw, r * ch + ch * 0.85, cw, ch * 0.15);
+
+      const bv = over ? 225 : 105;
+      bmpCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bmpCtx.fillRect(c * cw, r * ch + ch * 0.15, cw, ch * 0.7);
+      rghCtx.fillStyle = over ? 'rgb(205,205,205)' : 'rgb(238,238,238)';
+      rghCtx.fillRect(c * cw, r * ch + ch * 0.15, cw, ch * 0.7);
+    }
+  }
+
+  const map = configureTexture(colC, 2, 1, true);
+  const bumpMap = configureTexture(bmpC, 2, 1, false);
+  const roughnessMap = configureTexture(rghC, 2, 1, false);
+  return {
+    map,
+    bumpMap,
+    roughnessMap,
+    dispose: () => {
+      map.dispose();
+      bumpMap.dispose();
+      roughnessMap.dispose();
+    },
+  };
+}
+
+/**
  * Soft radial alpha sprite for smoke wisps and glowing embers.
  */
 export function createSoftGlowSprite(): THREE.CanvasTexture {

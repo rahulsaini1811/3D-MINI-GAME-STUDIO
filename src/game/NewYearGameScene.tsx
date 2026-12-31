@@ -18,6 +18,7 @@ import {
   cameraBasis,
   clampToIsland,
   INTERACTABLE_ZONES,
+  type VehicleTransform,
   WORLD_POSITIONS,
 } from './worldLayout';
 
@@ -28,12 +29,22 @@ interface NewYearGameSceneProps {
 export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
   const { gl } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
-  const boatPosRef = useRef({
+  const boatTransformRef = useRef<VehicleTransform>({
     x: WORLD_POSITIONS.boatRest.x,
+    y: 0.1,
     z: WORLD_POSITIONS.boatRest.z,
-    yaw: -0.6,
+    rx: 0,
+    ry: -0.6,
+    rz: 0,
   });
-  const balloonYRef = useRef(1.15);
+  const balloonTransformRef = useRef<VehicleTransform>({
+    x: WORLD_POSITIONS.balloon.x,
+    y: 0.72,
+    z: WORLD_POSITIONS.balloon.z,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+  });
 
   const fireworkId = usePlayableGameStore((s) => s.fireworkId);
   const snapshotRequestId = usePlayableGameStore((s) => s.snapshotRequestId);
@@ -185,8 +196,15 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
       />
       <IslandWorld settings={settings} />
       <ClockTowerPlaza />
-      <InteractiveRides boatPosRef={boatPosRef} balloonYRef={balloonYRef} settings={settings} />
-      <ChibiCouple boatPosRef={boatPosRef} balloonYRef={balloonYRef} />
+      <InteractiveRides
+        boatTransformRef={boatTransformRef}
+        balloonTransformRef={balloonTransformRef}
+        settings={settings}
+      />
+      <ChibiCouple
+        boatTransformRef={boatTransformRef}
+        balloonTransformRef={balloonTransformRef}
+      />
       <RomanticEffects />
 
       {settings.contactShadows && (
@@ -209,7 +227,10 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
         particlesPerBurst={settings.fireworkParticles}
       />
 
-      <FollowCamera boatPosRef={boatPosRef} balloonYRef={balloonYRef} />
+      <FollowCamera
+        boatTransformRef={boatTransformRef}
+        balloonTransformRef={balloonTransformRef}
+      />
       <PostFX enabled={settings.bloom} />
     </>
   );

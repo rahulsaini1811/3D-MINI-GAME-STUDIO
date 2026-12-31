@@ -26,6 +26,51 @@ export const SOFA_METRICS = {
   rotationY: Math.PI * 0.75, // Facing campfire
 } as const;
 
+/**
+ * Single source of truth for Hot Air Balloon wicker basket & passenger seats (balloon-local coords).
+ * Leg math: hip -> knee (0.50 fwd), knee -> boot sole (0.54 down).
+ * Therefore seatTopY - floorY = 0.68 - 0.14 = 0.54 (boot soles flush on basket floor!).
+ */
+export const BALLOON_METRICS = {
+  width: 2.2,
+  depth: 2.0,
+  wallHeight: 0.86,
+  floorY: 0.14,
+  seatTopY: 0.68,
+  seatZ: -0.36,
+  cushionFrontZ: -0.02, // Knees bend at +0.14 -> crisp 0.16 clearance in front of cushion!
+  backrestZ: -0.66,
+  leftSeatX: -0.45,
+  rightSeatX: 0.45,
+  standHipY: 0.7, // 0.14 floor + 0.56 standing hip height
+  standZ: 0.22,
+} as const;
+
+/**
+ * Single source of truth for Fairy Boat deck & two individual upholstered seats (boat-local coords).
+ * seatTopY - floorY = 0.78 - 0.24 = 0.54 (boot soles flush on wooden boat deck!).
+ */
+export const BOAT_METRICS = {
+  floorY: 0.24,
+  seatTopY: 0.78,
+  seatZ: -0.32,
+  cushionFrontZ: 0.02, // Knees bend at +0.18 -> crisp 0.16 clearance in front of cushion!
+  backrestZ: -0.62,
+  leftSeatX: -0.44,
+  rightSeatX: 0.44,
+  standHipY: 0.8, // 0.24 floor + 0.56 standing hip height
+  standZ: 0.26,
+} as const;
+
+export interface VehicleTransform {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+}
+
 export const WORLD_POSITIONS = {
   arch: { x: 0, z: 8.6 },
   clockTower: { x: 0, z: -2.2 },
