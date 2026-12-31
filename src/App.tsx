@@ -1,32 +1,34 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CameraRig } from '@/components/Interactions/CameraRig';
-import { TouchControls } from '@/components/Interactions/TouchControls';
-import { ControlPanel } from '@/components/UI/ControlPanel';
 import { ErrorBoundary } from '@/components/UI/ErrorBoundary';
 import { LoadingOverlay } from '@/components/UI/LoadingOverlay';
-import { MusicPlayer } from '@/components/UI/MusicPlayer';
-import { PersonalizedBanner } from '@/components/UI/PersonalizedBanner';
+import { useAudio } from '@/hooks/useAudio';
 import { usePerformanceTier } from '@/hooks/usePerformanceTier';
-import { useGameStore } from '@/store/useGameStore';
+import { GameHUD } from '@/game/components/GameHUD';
+import { usePlayableGameStore } from '@/game/usePlayableGameStore';
 import { checkWebGLSupport } from '@/utils/device';
 
-const NewYearWorld = lazy(() => import('@/scenes/NewYearWorld/NewYearWorld'));
-const RomanticPark = lazy(() => import('@/scenes/RomanticPark/RomanticPark'));
-const TropicalIsland = lazy(() => import('@/scenes/TropicalIsland/TropicalIsland'));
+const NewYearGameScene = lazy(() => import('@/game/NewYearGameScene'));
+
+function GameAudioBridge() {
+  const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
+  const fireworkId = usePlayableGameStore((s) => s.fireworkId);
+  const { playSparkleChime } = useAudio({ enabled: soundEnabled });
+
+  useEffect(() => {
+    if (fireworkId > 0 && soundEnabled) {
+      playSparkleChime();
+    }
+  }, [fireworkId, soundEnabled, playSparkleChime]);
+
+  return null;
+}
 
 export function App() {
-  const activeScene = useGameStore((s) => s.activeScene);
   const { settings } = usePerformanceTier();
   const [webglReady] = useState(() => checkWebGLSupport());
   const [contextLost, setContextLost] = useState(false);
-
-  useEffect(() => {
-    if (!webglReady) {
-      console.warn('[3D-MINI-GAME-STUDIO] WebGL is not available in this browser.');
-    }
-  }, [webglReady]);
 
   if (!webglReady || contextLost) {
     return (
@@ -36,8 +38,8 @@ export function App() {
             {contextLost ? 'WebGL Context Interrupted' : 'WebGL Not Available'}
           </h1>
           <p className="mt-2 text-xs text-slate-300">
-            Please enable hardware acceleration or use a modern browser such as Chrome or Edge to
-            experience the 3D scene.
+            Please enable hardware acceleration or use Chrome/Edge to play Rahul &amp; Muskan (Bubu)
+            2027 World.
           </p>
         </div>
       </div>
@@ -46,21 +48,21 @@ export function App() {
 
   return (
     <ErrorBoundary>
-      <main className="relative w-full h-full overflow-hidden bg-[#050816]">
-        <MusicPlayer />
-        <PersonalizedBanner />
+      <main className="relative w-full h-full overflow-hidden bg-[#090f28]">
+        <GameAudioBridge />
 
         <Suspense fallback={<LoadingOverlay />}>
           <Canvas
             className="w-full h-full"
             shadows={settings.shadows}
             dpr={settings.dpr}
-            camera={{ position: [0, 6.2, 16.5], fov: 45, near: 0.1, far: 180 }}
+            camera={{ position: [0, 5.2, 19.2], fov: 48, near: 0.1, far: 220 }}
             gl={{
               antialias: settings.antialias,
+              preserveDrawingBuffer: true,
               powerPreference: 'high-performance',
               toneMapping: THREE.ACESFilmicToneMapping,
-              toneMappingExposure: 1.08,
+              toneMappingExposure: 1.05,
             }}
             onCreated={({ gl }) => {
               gl.domElement.addEventListener('webglcontextlost', (e) => {
@@ -70,16 +72,12 @@ export function App() {
             }}
           >
             <Suspense fallback={null}>
-              {activeScene === 'newYear' && <NewYearWorld settings={settings} />}
-              {activeScene === 'romanticPark' && <RomanticPark settings={settings} />}
-              {activeScene === 'tropicalIsland' && <TropicalIsland settings={settings} />}
+              <NewYearGameScene settings={settings} />
             </Suspense>
-            <CameraRig />
           </Canvas>
         </Suspense>
 
-        <TouchControls />
-        <ControlPanel />
+        <GameHUD />
       </main>
     </ErrorBoundary>
   );

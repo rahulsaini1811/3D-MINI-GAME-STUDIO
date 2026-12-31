@@ -1,23 +1,27 @@
 import { expect, test } from '@playwright/test';
 
-test('renders 3D New Year scene and interactive controls without errors', async ({ page }) => {
+test('renders playable Rahul & Muskan (Bubu) 2027 3D island game without errors', async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Happy New Year 2027/i })).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
 
-  const canvas = page.locator('canvas');
-  await expect(canvas).toBeVisible();
+  // Verify character names & Bubu nickname are rendered
+  await expect(page.getByText('Rahul').first()).toBeVisible();
+  await expect(page.getByText(/Muskan \(Bubu\)/i).first()).toBeVisible();
 
-  // Open customizer panel and update personalized recipient name
-  await page.getByRole('button', { name: 'Customize' }).click();
-  const input = page.getByLabel('Recipient Name');
-  await input.fill('Aarav');
-  await expect(page.getByText(/For Aarav/i)).toBeVisible();
+  // Verify quests & mini-map exist
+  await expect(page.getByText('Look at photos')).toBeVisible();
+  await expect(page.getByLabel('Island mini-map')).toBeVisible();
 
-  // Trigger a firework burst
-  await page.getByRole('button', { name: 'Firework', exact: true }).click();
+  // Open customizer and test Fairy Boat ride trigger
+  await page.getByRole('button', { name: /Customize/i }).click();
+  await expect(page.getByText('Rahul & Muskan (Bubu)')).toBeVisible();
+  await page.getByLabel('Game customizer').getByRole('button', { name: /Fairy Boat/i }).click();
+  await expect(page.getByRole('button', { name: /Return to Shore/i })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

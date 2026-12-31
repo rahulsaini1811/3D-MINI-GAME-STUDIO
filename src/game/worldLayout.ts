@@ -1,0 +1,130 @@
+import type { InteractableZone } from './types';
+
+export const ISLAND_RADIUS = 16.5;
+export const WALK_RADIUS = 14.2;
+
+export const WORLD_POSITIONS = {
+  arch: { x: 0, z: 8.6 },
+  clockTower: { x: 0, z: -2.2 },
+  plazaCenter: { x: 0, z: -0.6 },
+  photoBooth: { x: 6.8, z: -6.8 },
+  balloon: { x: -8.6, z: -3.2 },
+  boatDock: { x: 12.6, z: 6.2 },
+  boatRest: { x: 15.6, z: 8.6 },
+  campfire: { x: 7.4, z: 6.6 },
+  cottageLeft: { x: -7.8, z: -9.8 },
+  cottageRight: { x: 1.8, z: -11.2 },
+  cottageMarket: { x: -4.2, z: -8.6 },
+} as const;
+
+export const INTERACTABLE_ZONES: InteractableZone[] = [
+  {
+    id: 'arch',
+    label: '2026–2027 Arch',
+    actionLabel: 'Admire Balloon Arch',
+    x: WORLD_POSITIONS.arch.x,
+    z: WORLD_POSITIONS.arch.z,
+    radius: 3.1,
+    icon: 'arch',
+    color: '#ff9ebb',
+  },
+  {
+    id: 'clockTower',
+    label: 'Clock Tower',
+    actionLabel: 'Start 2027 Celebration!',
+    x: WORLD_POSITIONS.clockTower.x,
+    z: WORLD_POSITIONS.clockTower.z + 2.2,
+    radius: 3.4,
+    icon: 'tower',
+    color: '#ffd166',
+  },
+  {
+    id: 'photoBooth',
+    label: '2027 Photo Booth',
+    actionLabel: 'Take Memory Photo',
+    x: WORLD_POSITIONS.photoBooth.x,
+    z: WORLD_POSITIONS.photoBooth.z,
+    radius: 3.2,
+    icon: 'photo',
+    color: '#c77dff',
+  },
+  {
+    id: 'balloon',
+    label: 'Hot Air Balloon',
+    actionLabel: 'Ride Hot Air Balloon',
+    x: WORLD_POSITIONS.balloon.x,
+    z: WORLD_POSITIONS.balloon.z,
+    radius: 3.4,
+    icon: 'balloon',
+    color: '#70e1ff',
+  },
+  {
+    id: 'boat',
+    label: 'Fairy Boat',
+    actionLabel: 'Sail Moonlit Boat',
+    x: WORLD_POSITIONS.boatDock.x,
+    z: WORLD_POSITIONS.boatDock.z,
+    radius: 3.8,
+    icon: 'boat',
+    color: '#34d399',
+  },
+  {
+    id: 'campfire',
+    label: 'Beach Campfire',
+    actionLabel: 'Sit by Campfire',
+    x: WORLD_POSITIONS.campfire.x,
+    z: WORLD_POSITIONS.campfire.z,
+    radius: 3.3,
+    icon: 'fire',
+    color: '#ff9f1c',
+  },
+];
+
+export const PALM_POSITIONS: Array<[number, number, number, number]> = [
+  [-11.8, 0.35, 3.8, 1.08],
+  [-12.2, 0.35, -1.8, 0.96],
+  [-10.4, 0.35, -8.5, 1.1],
+  [-5.2, 0.35, -12.4, 0.95],
+  [5.4, 0.35, -11.6, 1.02],
+  [10.8, 0.35, -6.5, 1.08],
+  [11.4, 0.35, -1.2, 0.92],
+  [10.2, 0.35, 10.2, 1.04],
+  [-8.6, 0.35, 10.0, 0.94],
+  [4.8, 0.35, 11.4, 0.88],
+];
+
+export const LAMP_POSITIONS: Array<[number, number]> = [
+  [-2.4, 6.2],
+  [2.4, 6.2],
+  [-3.8, 1.8],
+  [3.8, 1.8],
+  [-5.8, -5.2],
+  [5.4, -4.4],
+  [-9.8, -0.4],
+  [8.8, 3.8],
+  [4.2, 8.8],
+  [-5.4, 7.6],
+];
+
+export function clampToIsland(x: number, z: number): { x: number; z: number } {
+  // Keep outside the clock tower footprint
+  const towerDx = x - WORLD_POSITIONS.clockTower.x;
+  const towerDz = z - WORLD_POSITIONS.clockTower.z;
+  const towerDist = Math.hypot(towerDx, towerDz);
+  const towerMin = 2.05;
+  if (towerDist < towerMin) {
+    const nx = towerDist > 0.001 ? towerDx / towerDist : 0;
+    const nz = towerDist > 0.001 ? towerDz / towerDist : 1;
+    x = WORLD_POSITIONS.clockTower.x + nx * towerMin;
+    z = WORLD_POSITIONS.clockTower.z + nz * towerMin;
+  }
+
+  // Keep inside sandy island radius
+  const dist = Math.hypot(x, z);
+  if (dist > WALK_RADIUS) {
+    const scale = WALK_RADIUS / dist;
+    x *= scale;
+    z *= scale;
+  }
+  return { x, z };
+}
