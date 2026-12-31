@@ -119,17 +119,23 @@ export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
         WORLD_POSITIONS.balloon.z + Math.cos(yaw) * dist
       );
     } else if (s.mode === 'campfire') {
-      // Front-3/4 cinematic view looking from past the campfire right at BOTH smiling faces holding hands on the BIG white sofa!
+      // Front-3/4 cinematic view tailored for each cozy sofa pose!
       const sx = WORLD_POSITIONS.sofa.x;
       const sz = WORLD_POSITIONS.sofa.z;
       const fx = WORLD_POSITIONS.campfire.x;
       const fz = WORLD_POSITIONS.campfire.z;
-      desiredTarget.set((sx * 0.7 + fx * 0.3), 1.35, (sz * 0.7 + fz * 0.3));
-      const dist = 5.6 * s.cameraZoom;
-      const frontAngle = Math.PI * 0.75 + 0.18 + yaw;
+      const isClosePose = s.sofaPose === 'kiss';
+      const isWidePose = s.sofaPose === 'lap' || s.sofaPose === 'laying';
+      desiredTarget.set(
+        isClosePose ? sx : sx * 0.75 + fx * 0.25,
+        isClosePose ? 1.48 : 1.28,
+        isClosePose ? sz : sz * 0.75 + fz * 0.25
+      );
+      const dist = (isClosePose ? 4.35 : isWidePose ? 4.85 : 5.6) * s.cameraZoom;
+      const frontAngle = Math.PI * 0.75 + (isWidePose ? 0.06 : 0.18) + yaw;
       desiredPos.set(
         desiredTarget.x + Math.sin(frontAngle) * dist,
-        1.85 + pitch * 3.4,
+        (isClosePose ? 1.65 : 1.85) + pitch * 2.8,
         desiredTarget.z + Math.cos(frontAngle) * dist
       );
     } else if (s.mode === 'celebrate') {

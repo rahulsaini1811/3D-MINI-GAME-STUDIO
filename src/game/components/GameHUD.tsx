@@ -19,6 +19,7 @@ import {
 import type { QualityTier } from '@/config/sceneConfig';
 import { useGameStore } from '@/store/useGameStore';
 import { usePerformanceTier } from '@/hooks/usePerformanceTier';
+import type { SofaPose } from '../types';
 import { DEFAULT_SONGS, usePlayableGameStore } from '../usePlayableGameStore';
 import { INTERACTABLE_ZONES, WORLD_POSITIONS } from '../worldLayout';
 
@@ -157,6 +158,8 @@ export function GameHUD() {
   const isNewYearArrived = usePlayableGameStore((s) => s.isNewYearArrived);
 
   const mode = usePlayableGameStore((s) => s.mode);
+  const sofaPose = usePlayableGameStore((s) => s.sofaPose);
+  const setSofaPose = usePlayableGameStore((s) => s.setSofaPose);
   const nearbyZone = usePlayableGameStore((s) => s.nearbyZone);
 
   const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
@@ -345,8 +348,37 @@ export function GameHUD() {
         </button>
       </div>
 
-      {/* Contextual Interact / Exit Ride Button */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+      {/* Contextual Interact / Sofa Pose Selector / Exit Ride Button */}
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
+        {mode === 'campfire' && (
+          <div
+            className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-xl"
+            aria-label="Sofa poses"
+          >
+            {(
+              [
+                { id: 'sit', label: 'Sit' },
+                { id: 'kiss', label: 'Kiss' },
+                { id: 'lap', label: 'Lap' },
+                { id: 'laying', label: 'Laying' },
+              ] as Array<{ id: SofaPose; label: string }>
+            ).map((pose) => (
+              <button
+                key={pose.id}
+                type="button"
+                onClick={() => setSofaPose(pose.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                  sofaPose === pose.id
+                    ? 'bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow'
+                    : 'text-slate-200 hover:bg-white/15'
+                }`}
+              >
+                {pose.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {mode !== 'walk' ? (
           <motion.button
             initial={{ scale: 0.9, opacity: 0 }}

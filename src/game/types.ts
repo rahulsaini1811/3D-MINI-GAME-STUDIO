@@ -1,4 +1,5 @@
 export type GameMode = 'walk' | 'boat' | 'balloon' | 'campfire' | 'celebrate';
+export type SofaPose = 'sit' | 'kiss' | 'lap' | 'laying';
 
 export type ZoneId = 'arch' | 'clockTower' | 'photoBooth' | 'balloon' | 'boat' | 'campfire';
 

@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { createKnitTexture } from '../pbrTextures';
+import type { SofaPose } from '../types';
 import { usePlayableGameStore } from '../usePlayableGameStore';
 import { SOFA_METRICS, WORLD_POSITIONS } from '../worldLayout';
 
@@ -13,6 +14,7 @@ interface CharacterProps {
   walking: boolean;
   sitting: boolean;
   sofaSit: boolean;
+  sofaPose: SofaPose;
   holdingHandsOnSofa: boolean;
   dancing: boolean;
   label: string;
@@ -21,11 +23,8 @@ interface CharacterProps {
   knitMap: THREE.CanvasTexture;
 }
 
-/**
- * Semi-realistic articulated character with true hip -> thigh -> knee -> calf -> foot rig.
- * When `sofaSit` is true, pelvis rests squarely on SOFA_METRICS.seatTopWorldY,
- * thighs clear the cushion front edge, knees bend 88 deg, and boot soles touch SOFA_METRICS.rugTopY exactly.
- */
+const lerp = THREE.MathUtils.lerp;
+
 function CharacterRig({
   variant,
   localX,
@@ -33,6 +32,7 @@ function CharacterRig({
   walking,
   sitting,
   sofaSit,
+  sofaPose,
   holdingHandsOnSofa,
   dancing,
   label,
@@ -60,124 +60,288 @@ function CharacterRig({
   const skinColor = '#ecc6ad';
   const phase = isGirl ? 0.65 : 0;
 
-  // Standing hip height so boot soles sit cleanly at local y = 0
   const STAND_HIP_Y = 0.56;
-  // Sofa hip height relative to ground = 0.54 (matches SOFA_METRICS.seatHeightFromGround exactly)
   const SOFA_HIP_Y = SOFA_METRICS.seatHeightFromGround;
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (document.hidden) return;
+    const dt = Math.min(delta, 0.05);
+    const k = Math.min(1, dt * 8.5);
     const t = state.clock.elapsedTime + phase;
 
-    if (rootRef.current) {
-      if (sofaSit) {
-        // Locked solidly onto the sofa cushion — NO floating or sinking
-        rootRef.current.position.set(localX, SOFA_HIP_Y, SOFA_METRICS.coupleSeatLocalZ);
-        rootRef.current.rotation.set(0, isGirl ? -0.09 : 0.09, 0);
-      } else if (sitting) {
-        rootRef.current.position.set(localX, 0.36, 0);
-        rootRef.current.rotation.set(0, baseRotationY, 0);
-      } else if (dancing) {
-        rootRef.current.position.set(localX, STAND_HIP_Y + Math.abs(Math.sin(t * 6.0)) * 0.1, 0);
-        rootRef.current.rotation.set(0, baseRotationY, Math.sin(t * 6.0) * 0.09);
-      } else if (walking) {
-        rootRef.current.position.set(localX, STAND_HIP_Y + Math.abs(Math.sin(t * 9.0)) * 0.05, 0);
-        rootRef.current.rotation.set(0, baseRotationY, Math.sin(t * 9.0) * 0.025);
-      } else {
-        rootRef.current.position.set(localX, STAND_HIP_Y, 0);
-        rootRef.current.rotation.set(0, baseRotationY, 0);
-      }
-    }
+    // Default target pose values
+    let px = localX;
+    let py = STAND_HIP_Y;
+    let pz = 0;
+    let rx = 0;
+    let ry = baseRotationY;
+    let rz = 0;
 
-    // Subtle chest breathing & gentle backrest lean while seated
-    if (torsoRef.current) {
-      const breath = Math.sin(t * 1.9) * 0.015;
-      if (sofaSit) {
-        torsoRef.current.rotation.x = -0.1 + breath; // Rest back gently against sofa backrest
-        torsoRef.current.position.y = 0.04 + breath * 0.4;
-      } else {
-        torsoRef.current.rotation.x = breath;
-        torsoRef.current.position.y = 0.02 + breath * 0.35;
-      }
-    }
+    let torsoRx = Math.sin(t * 1.9) * 0.015;
+    let headRx = Math.sin(t * 1.1) * 0.02;
+    let headRy = Math.sin(t * 0.9) * 0.08;
+    let headRz = Math.sin(t * 1.4) * 0.03;
 
-    // Subtle affectionate head tilt toward each other while sitting
-    if (headRef.current) {
-      if (sofaSit) {
-        headRef.current.rotation.y = (isGirl ? -0.22 : 0.22) + Math.sin(t * 0.7) * 0.08;
-        headRef.current.rotation.z = (isGirl ? 0.07 : -0.07) + Math.sin(t * 1.1) * 0.025;
-        headRef.current.rotation.x = 0.08 + Math.sin(t * 0.9) * 0.025;
-      } else {
-        headRef.current.rotation.y = Math.sin(t * 0.9) * 0.08;
-        headRef.current.rotation.z = Math.sin(t * 1.4) * 0.03;
-        headRef.current.rotation.x = Math.sin(t * 1.1) * 0.02;
-      }
-    }
+    let lThighRx = 0;
+    let rThighRx = 0;
+    let lThighRy = 0;
+    let rThighRy = 0;
+    let lKneeRx = 0.04;
+    let rKneeRx = 0.04;
 
-    // Natural occasional eye blink
-    const blinkCycle = (state.clock.elapsedTime + (isGirl ? 1.8 : 0.4)) % 4.6;
-    const eyeScaleY = blinkCycle > 4.46 ? 0.12 : 1.0;
-    if (leftEyeRef.current && rightEyeRef.current) {
-      leftEyeRef.current.scale.y = eyeScaleY;
-      rightEyeRef.current.scale.y = eyeScaleY;
-    }
+    let lArmRx = 0.08;
+    let lArmRy = 0;
+    let lArmRz = -0.12;
+    let rArmRx = 0.08;
+    let rArmRy = 0;
+    let rArmRz = 0.12;
 
-    // Articulated leg pose (thigh + knee + calf + foot)
-    const swing = walking && !sitting && !sofaSit ? Math.sin(t * 9.0) * 0.48 : 0;
-    if (leftThighRef.current && rightThighRef.current && leftKneeRef.current && rightKneeRef.current) {
-      if (sofaSit || sitting) {
-        // Thighs rest smoothly forward along the cushion, slight comfortable outward spread
-        leftThighRef.current.rotation.set(-Math.PI / 2 + 0.05, 0.06, 0);
-        rightThighRef.current.rotation.set(-Math.PI / 2 + 0.05, -0.06, 0);
-        // Knees bend straight down past cushion edge so soles touch the rug cleanly
-        leftKneeRef.current.rotation.x = Math.PI / 2 - 0.06;
-        rightKneeRef.current.rotation.x = Math.PI / 2 - 0.06;
-      } else {
-        leftThighRef.current.rotation.set(swing, 0, 0);
-        rightThighRef.current.rotation.set(-swing, 0, 0);
-        leftKneeRef.current.rotation.x = swing > 0 ? 0.25 : 0.04;
-        rightKneeRef.current.rotation.x = swing < 0 ? 0.25 : 0.04;
-      }
-    }
+    let eyesClosed = false;
 
-    // Natural arm positioning & real hand-holding on sofa!
-    if (leftArmRef.current && rightArmRef.current) {
-      if (sofaSit && holdingHandsOnSofa) {
-        if (!isGirl) {
-          // Rahul (on left): right arm reaches smoothly inward to clasp Muskan's hand
-          rightArmRef.current.rotation.set(-0.92, 0.12, 0.64);
-          // Left arm rests relaxed on his left thigh
-          leftArmRef.current.rotation.set(-0.68, -0.08, -0.1);
-        } else {
-          // Muskan (on right): left arm reaches smoothly inward to clasp Rahul's hand
-          leftArmRef.current.rotation.set(-0.92, -0.12, -0.64);
-          // Right arm rests relaxed on her right thigh
-          rightArmRef.current.rotation.set(-0.68, 0.08, 0.1);
+    if (sofaSit) {
+      if (sofaPose === 'sit') {
+        px = localX;
+        py = SOFA_HIP_Y;
+        pz = SOFA_METRICS.coupleSeatLocalZ;
+        ry = isGirl ? -0.09 : 0.09;
+        torsoRx = -0.1 + Math.sin(t * 1.9) * 0.015;
+        headRy = (isGirl ? -0.22 : 0.22) + Math.sin(t * 0.7) * 0.08;
+        headRz = (isGirl ? 0.07 : -0.07) + Math.sin(t * 1.1) * 0.025;
+        headRx = 0.08 + Math.sin(t * 0.9) * 0.02;
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lThighRy = 0.06;
+        rThighRy = -0.06;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+
+        if (holdingHandsOnSofa) {
+          if (!isGirl) {
+            rArmRx = -0.92;
+            rArmRy = 0.12;
+            rArmRz = 0.64;
+            lArmRx = -0.68;
+            lArmRy = -0.08;
+            lArmRz = -0.1;
+          } else {
+            lArmRx = -0.92;
+            lArmRy = -0.12;
+            lArmRz = -0.64;
+            rArmRx = -0.68;
+            rArmRy = 0.08;
+            rArmRz = 0.1;
+          }
         }
-      } else if (dancing) {
-        leftArmRef.current.rotation.set(-0.3, 0, -2.0 - Math.sin(t * 6.5) * 0.35);
-        rightArmRef.current.rotation.set(-0.3, 0, 2.0 + Math.sin(t * 6.5) * 0.35);
-      } else if (walking && !sitting) {
-        leftArmRef.current.rotation.set(-swing * 0.65, 0, -0.1);
-        rightArmRef.current.rotation.set(swing * 0.65, 0, 0.1);
-      } else {
-        leftArmRef.current.rotation.set(0.08, 0, -0.12 + Math.sin(t * 2.1) * 0.02);
-        rightArmRef.current.rotation.set(0.08, 0, 0.12 - Math.sin(t * 2.1) * 0.02);
+      } else if (sofaPose === 'kiss') {
+        // Hips angled slightly forward so all 4 boots stay flat on the woven rug (zero sofa clipping!),
+        // while upper bodies & heads turn tenderly inward toward each other for the kiss!
+        px = isGirl ? 0.24 : -0.24;
+        py = SOFA_HIP_Y;
+        pz = -0.02;
+        ry = isGirl ? -0.45 : 0.45;
+        torsoRx = 0.1;
+        headRy = isGirl ? -0.95 : 0.95;
+        headRx = 0.14;
+        headRz = isGirl ? 0.08 : -0.08;
+        eyesClosed = true;
+
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+
+        // Tender arms holding each other warmly
+        if (!isGirl) {
+          rArmRx = -0.95;
+          rArmRy = 0.25;
+          rArmRz = 0.65;
+          lArmRx = -0.68;
+          lArmRz = -0.18;
+        } else {
+          lArmRx = -0.95;
+          lArmRy = -0.25;
+          lArmRz = -0.65;
+          rArmRx = -0.68;
+          rArmRz = 0.18;
+        }
+      } else if (sofaPose === 'lap') {
+        // Reference Image 3: Rahul sits right side, Muskan lays across left cushion with head on Rahul's lap!
+        if (!isGirl) {
+          px = 0.62;
+          py = SOFA_HIP_Y;
+          pz = -0.02;
+          ry = -0.18;
+          torsoRx = -0.06;
+          headRx = 0.28 + Math.sin(t * 0.9) * 0.02;
+          headRy = -0.3;
+          headRz = -0.08;
+          lThighRx = -Math.PI / 2 + 0.05;
+          rThighRx = -Math.PI / 2 + 0.05;
+          lKneeRx = Math.PI / 2 - 0.06;
+          rKneeRx = Math.PI / 2 - 0.06;
+          lArmRx = -0.78;
+          lArmRz = -0.55;
+          rArmRx = -0.55;
+          rArmRz = 0.18;
+        } else {
+          px = -0.24;
+          py = SOFA_HIP_Y + 0.17;
+          pz = 0.02;
+          rx = 0.04;
+          ry = 0.08;
+          rz = -Math.PI / 2 + 0.1;
+          torsoRx = 0;
+          headRx = -0.1;
+          headRy = 0.4;
+          headRz = 0.14;
+          lThighRx = -0.82;
+          rThighRx = -0.75;
+          lKneeRx = 1.38;
+          rKneeRx = 1.32;
+          // Rest arms naturally along her body / gently across toward Rahul
+          lArmRx = -0.08;
+          lArmRz = 0.06;
+          rArmRx = -0.22;
+          rArmRz = -0.08;
+        }
+      } else if (sofaPose === 'laying') {
+        // Reference Image 1: Cuddled laying together along the plush sofa!
+        if (!isGirl) {
+          px = 0.0;
+          py = SOFA_HIP_Y + 0.15;
+          pz = -0.11;
+          rz = -Math.PI / 2;
+          ry = 0;
+          rx = -0.06;
+          torsoRx = 0;
+          headRx = 0.05;
+          headRy = 0.08;
+          headRz = 0;
+          eyesClosed = true;
+          lThighRx = -0.08;
+          rThighRx = -0.06;
+          lKneeRx = 0.14;
+          rKneeRx = 0.1;
+          lArmRx = -0.18;
+          lArmRz = -0.08;
+          rArmRx = -0.22;
+          rArmRz = 0.12;
+        } else {
+          px = -0.18;
+          py = SOFA_HIP_Y + 0.34;
+          pz = 0.08;
+          rz = -Math.PI / 2 + 0.1;
+          ry = 0.14;
+          rx = 0.08;
+          torsoRx = 0.04;
+          headRx = -0.08;
+          headRy = -0.22;
+          headRz = -0.08;
+          eyesClosed = true;
+          lThighRx = -0.2;
+          rThighRx = -0.15;
+          lKneeRx = 0.34;
+          rKneeRx = 0.26;
+          // Arms resting snugly along her side hugging Rahul instead of sticking straight out
+          lArmRx = -0.12;
+          lArmRz = 0.12;
+          rArmRx = -0.2;
+          rArmRz = -0.1;
+        }
       }
+    } else if (sitting) {
+      py = 0.36;
+      lThighRx = -Math.PI / 2 + 0.05;
+      rThighRx = -Math.PI / 2 + 0.05;
+      lKneeRx = Math.PI / 2 - 0.06;
+      rKneeRx = Math.PI / 2 - 0.06;
+    } else if (dancing) {
+      py = STAND_HIP_Y + Math.abs(Math.sin(t * 6.0)) * 0.1;
+      rz = Math.sin(t * 6.0) * 0.09;
+      lArmRx = -0.3;
+      lArmRz = -2.0 - Math.sin(t * 6.5) * 0.35;
+      rArmRx = -0.3;
+      rArmRz = 2.0 + Math.sin(t * 6.5) * 0.35;
+    } else if (walking) {
+      const swing = Math.sin(t * 9.0) * 0.48;
+      py = STAND_HIP_Y + Math.abs(Math.sin(t * 9.0)) * 0.05;
+      rz = Math.sin(t * 9.0) * 0.025;
+      lThighRx = swing;
+      rThighRx = -swing;
+      lKneeRx = swing > 0 ? 0.25 : 0.04;
+      rKneeRx = swing < 0 ? 0.25 : 0.04;
+      lArmRx = -swing * 0.65;
+      rArmRx = swing * 0.65;
+    }
+
+    // Smoothly interpolate every joint for silky transitions!
+    if (rootRef.current) {
+      rootRef.current.position.set(
+        lerp(rootRef.current.position.x, px, k),
+        lerp(rootRef.current.position.y, py, k),
+        lerp(rootRef.current.position.z, pz, k)
+      );
+      rootRef.current.rotation.set(
+        lerp(rootRef.current.rotation.x, rx, k),
+        lerp(rootRef.current.rotation.y, ry, k),
+        lerp(rootRef.current.rotation.z, rz, k)
+      );
+    }
+
+    if (torsoRef.current) {
+      torsoRef.current.rotation.x = lerp(torsoRef.current.rotation.x, torsoRx, k);
+    }
+
+    if (headRef.current) {
+      headRef.current.rotation.set(
+        lerp(headRef.current.rotation.x, headRx, k),
+        lerp(headRef.current.rotation.y, headRy, k),
+        lerp(headRef.current.rotation.z, headRz, k)
+      );
+    }
+
+    if (leftThighRef.current && rightThighRef.current && leftKneeRef.current && rightKneeRef.current) {
+      leftThighRef.current.rotation.x = lerp(leftThighRef.current.rotation.x, lThighRx, k);
+      rightThighRef.current.rotation.x = lerp(rightThighRef.current.rotation.x, rThighRx, k);
+      leftThighRef.current.rotation.y = lerp(leftThighRef.current.rotation.y, lThighRy, k);
+      rightThighRef.current.rotation.y = lerp(rightThighRef.current.rotation.y, rThighRy, k);
+      leftKneeRef.current.rotation.x = lerp(leftKneeRef.current.rotation.x, lKneeRx, k);
+      rightKneeRef.current.rotation.x = lerp(rightKneeRef.current.rotation.x, rKneeRx, k);
+    }
+
+    if (leftArmRef.current && rightArmRef.current) {
+      leftArmRef.current.rotation.set(
+        lerp(leftArmRef.current.rotation.x, lArmRx, k),
+        lerp(leftArmRef.current.rotation.y, lArmRy, k),
+        lerp(leftArmRef.current.rotation.z, lArmRz, k)
+      );
+      rightArmRef.current.rotation.set(
+        lerp(rightArmRef.current.rotation.x, rArmRx, k),
+        lerp(rightArmRef.current.rotation.y, rArmRy, k),
+        lerp(rightArmRef.current.rotation.z, rArmRz, k)
+      );
+    }
+
+    // Natural eye blink or softly closed eyes for kiss / laying
+    const blinkCycle = (state.clock.elapsedTime + (isGirl ? 1.8 : 0.4)) % 4.6;
+    const eyeScaleY = eyesClosed || blinkCycle > 4.46 ? 0.12 : 1.0;
+    if (leftEyeRef.current && rightEyeRef.current) {
+      leftEyeRef.current.scale.y = lerp(leftEyeRef.current.scale.y, eyeScaleY, 0.35);
+      rightEyeRef.current.scale.y = lerp(rightEyeRef.current.scale.y, eyeScaleY, 0.35);
     }
   });
 
   return (
     <group ref={rootRef} position={[localX, STAND_HIP_Y, 0]}>
-      {/* Soft contact occlusion disc directly under hips on sofa cushion */}
-      {sofaSit && (
+      {/* Soft contact occlusion disc under hips when seated upright */}
+      {sofaSit && (sofaPose === 'sit' || sofaPose === 'kiss' || (sofaPose === 'lap' && !isGirl)) && (
         <mesh position={[0, -0.008, 0.08]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.28, 20]} />
           <meshBasicMaterial color="#3c342e" transparent opacity={0.28} depthWrite={false} />
         </mesh>
       )}
 
-      {/* --- ARTICULATED LEFT LEG (hip -> thigh -> knee -> calf -> boot) --- */}
+      {/* --- ARTICULATED LEFT LEG --- */}
       <group ref={leftThighRef} position={[-0.105, 0.0, 0]}>
         <mesh position={[0, -0.25, 0]} castShadow receiveShadow>
           <capsuleGeometry args={[0.07, 0.38, 6, 12]} />
@@ -188,7 +352,6 @@ function CharacterRig({
             <capsuleGeometry args={[0.058, 0.34, 6, 12]} />
             <meshStandardMaterial color={pantsColor} roughness={0.9} />
           </mesh>
-          {/* Leather boot resting flat on woven rug (0.56 - 0.495 - 0.045 = 0.02 = rugTopY!) */}
           <mesh position={[0, -0.495, 0.06]} castShadow receiveShadow>
             <boxGeometry args={[0.115, 0.09, 0.21]} />
             <meshStandardMaterial color="#3b2316" roughness={0.62} metalness={0.08} />
@@ -216,13 +379,10 @@ function CharacterRig({
 
       {/* --- TORSO, CLOTHING, ARMS, HEAD --- */}
       <group ref={torsoRef}>
-        {/* Pelvis / hip cushion seat */}
         <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
           <capsuleGeometry args={[0.18, 0.14, 6, 14]} />
           <meshStandardMaterial color={pantsColor} roughness={0.9} />
         </mesh>
-
-        {/* Main hoodie / wool coat with physical sheen */}
         <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
           <capsuleGeometry args={[0.185, 0.28, 8, 16]} />
           <meshPhysicalMaterial
@@ -233,7 +393,6 @@ function CharacterRig({
             sheenRoughness={0.85}
           />
         </mesh>
-        {/* Coat hem / jacket skirt flare */}
         <mesh position={[0, 0.1, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.19, isGirl ? 0.25 : 0.2, 0.2, 16]} />
           <meshPhysicalMaterial
@@ -244,7 +403,6 @@ function CharacterRig({
           />
         </mesh>
 
-        {/* Boy hoodie back hood */}
         {!isGirl && (
           <mesh position={[0, 0.48, -0.15]} castShadow>
             <sphereGeometry args={[0.145, 14, 12]} />
@@ -252,7 +410,6 @@ function CharacterRig({
           </mesh>
         )}
 
-        {/* Textured knitted wool scarf */}
         <mesh position={[0, 0.51, 0.01]} rotation={[Math.PI / 2, 0, 0]} castShadow>
           <torusGeometry args={[0.14, 0.056, 10, 22]} />
           <meshPhysicalMaterial
@@ -263,7 +420,6 @@ function CharacterRig({
           />
         </mesh>
 
-        {/* Left & Right articulated arms */}
         <group ref={leftArmRef} position={[-0.225, 0.43, 0]}>
           <mesh position={[0, -0.15, 0]} castShadow receiveShadow>
             <capsuleGeometry args={[0.055, 0.24, 6, 10]} />
@@ -286,14 +442,11 @@ function CharacterRig({
           </mesh>
         </group>
 
-        {/* Head with smooth skin, realistic eye reflections, hair & knitted beanie */}
         <group ref={headRef} position={[0, 0.77, 0.02]}>
-          {/* Neck */}
           <mesh position={[0, -0.22, -0.01]}>
             <cylinderGeometry args={[0.068, 0.078, 0.14, 12]} />
             <meshStandardMaterial color={skinColor} roughness={0.62} />
           </mesh>
-
           <mesh castShadow receiveShadow>
             <sphereGeometry args={[0.225, 28, 24]} />
             <meshPhysicalMaterial
@@ -304,7 +457,6 @@ function CharacterRig({
             />
           </mesh>
 
-          {/* Soft natural blush */}
           <mesh position={[-0.115, -0.04, 0.188]}>
             <sphereGeometry args={[0.036, 10, 10]} />
             <meshBasicMaterial color="#e88aa1" transparent opacity={0.32} />
@@ -314,7 +466,6 @@ function CharacterRig({
             <meshBasicMaterial color="#e88aa1" transparent opacity={0.32} />
           </mesh>
 
-          {/* Glossy expressive eyes with clearcoat catchlight */}
           <mesh ref={leftEyeRef} position={[-0.075, 0.005, 0.205]}>
             <sphereGeometry args={[0.034, 14, 14]} />
             <meshPhysicalMaterial color="#1a120e" roughness={0.08} clearcoat={1} />
@@ -332,7 +483,6 @@ function CharacterRig({
             <meshBasicMaterial color="#ffffff" />
           </mesh>
 
-          {/* Subtle gentle smile */}
           <mesh position={[0, -0.082, 0.206]} rotation={[0, 0, Math.PI]}>
             <torusGeometry args={[0.038, 0.008, 6, 14, Math.PI]} />
             <meshStandardMaterial color="#b36d61" roughness={0.65} />
@@ -340,7 +490,6 @@ function CharacterRig({
 
           {isGirl ? (
             <>
-              {/* Long flowing dark wavy hair */}
               <mesh position={[0, 0.05, -0.05]} castShadow>
                 <sphereGeometry args={[0.242, 22, 18]} />
                 <meshPhysicalMaterial
@@ -359,7 +508,6 @@ function CharacterRig({
                   sheenColor="#4f3b2e"
                 />
               </mesh>
-              {/* Soft side hair locks */}
               <mesh position={[-0.18, -0.1, 0.02]}>
                 <capsuleGeometry args={[0.06, 0.22, 6, 10]} />
                 <meshStandardMaterial color={hairColor} roughness={0.6} />
@@ -368,7 +516,6 @@ function CharacterRig({
                 <capsuleGeometry args={[0.06, 0.22, 6, 10]} />
                 <meshStandardMaterial color={hairColor} roughness={0.6} />
               </mesh>
-              {/* Soft knitted pink beanie with wool texture & pom-pom */}
               <mesh position={[0, 0.12, -0.01]} castShadow>
                 <sphereGeometry args={[0.248, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
                 <meshPhysicalMaterial
@@ -390,7 +537,6 @@ function CharacterRig({
             </>
           ) : (
             <>
-              {/* Styled layered dark hair for Rahul */}
               <mesh position={[0, 0.08, -0.035]} castShadow>
                 <sphereGeometry args={[0.242, 22, 18]} />
                 <meshPhysicalMaterial
@@ -415,22 +561,24 @@ function CharacterRig({
             </>
           )}
 
-          {/* Compact crisp screen-space name tag & elevated speech bubble (never overlaps other tag!) */}
-          <Html position={[0, 0.54, 0]} center zIndexRange={[10, 0]}>
-            <div className="pointer-events-none select-none flex flex-col items-center">
-              <div
-                className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wide shadow whitespace-nowrap border ${
-                  showHeartBadge
-                    ? 'bg-pink-500/85 text-white border-pink-200/80'
-                    : 'bg-slate-900/75 text-white border-white/25'
-                }`}
-              >
-                {label}
+          {/* Hide cramped side tags during laying/kiss so poses look clean; show speech cleanly overhead */}
+          {(!sofaSit || sofaPose === 'sit' || sofaPose === 'lap') && (
+            <Html position={[0, 0.54, 0]} center zIndexRange={[10, 0]}>
+              <div className="pointer-events-none select-none flex flex-col items-center">
+                <div
+                  className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wide shadow whitespace-nowrap border ${
+                    showHeartBadge
+                      ? 'bg-pink-500/85 text-white border-pink-200/80'
+                      : 'bg-slate-900/75 text-white border-white/25'
+                  }`}
+                >
+                  {label}
+                </div>
               </div>
-            </div>
-          </Html>
+            </Html>
+          )}
           {speech && (
-            <Html position={[isGirl ? -0.36 : 0.36, 0.96, 0]} center zIndexRange={[20, 0]}>
+            <Html position={[isGirl ? -0.34 : 0.34, 0.94, 0]} center zIndexRange={[20, 0]}>
               <div className="pointer-events-none select-none px-2.5 py-1 rounded-xl bg-white/95 text-slate-900 text-[10px] sm:text-[11px] font-semibold shadow-lg whitespace-nowrap border border-pink-200/80">
                 {speech}
               </div>
@@ -458,6 +606,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
   const showNicknamePrimary = usePlayableGameStore((s) => s.showNicknamePrimary);
 
   const mode = usePlayableGameStore((s) => s.mode);
+  const sofaPose = usePlayableGameStore((s) => s.sofaPose);
   const isMoving = usePlayableGameStore((s) => s.isMoving);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
   const dancing = usePlayableGameStore((s) => s.dancing);
@@ -492,7 +641,6 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
       );
       groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.25) * 0.2;
     } else if (mode === 'campfire') {
-      // Exact sofa world origin at groundY so pelvis sits squarely on SOFA_METRICS.seatTopWorldY
       groupRef.current.position.set(
         WORLD_POSITIONS.sofa.x,
         SOFA_METRICS.groundY,
@@ -510,7 +658,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
     }
 
     if (joinedHeartRef.current) {
-      const hs = 0.92 + Math.sin(state.clock.elapsedTime * 3.0) * 0.12;
+      const hs = 0.92 + Math.sin(state.clock.elapsedTime * 3.0) * 0.14;
       joinedHeartRef.current.scale.set(hs, hs, hs);
       joinedHeartRef.current.rotation.y = state.clock.elapsedTime * 1.4;
     }
@@ -529,6 +677,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         walking={isMoving && mode === 'walk'}
         sitting={boatSit}
         sofaSit={sofaSit}
+        sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}
         dancing={dancing}
         label={boyName}
@@ -542,6 +691,7 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         walking={isMoving && mode === 'walk'}
         sitting={boatSit}
         sofaSit={sofaSit}
+        sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}
         dancing={dancing}
         label={girlLabel}
@@ -550,23 +700,27 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         knitMap={knitMap}
       />
 
-      {/* Soft warm heart sparkle right over their clasped hands */}
-      {(sofaSit || (holdingHands && mode === 'walk')) && (
+      {/* Glowing romantic heart sparkle right over their clasped hands / kiss */}
+      {((sofaSit && (sofaPose === 'sit' || sofaPose === 'kiss')) ||
+        (holdingHands && mode === 'walk')) && (
         <mesh
           ref={joinedHeartRef}
-          position={[0, sofaSit ? 0.72 : 0.65, sofaSit ? 0.24 : 0.08]}
+          position={[
+            0,
+            sofaSit ? (sofaPose === 'kiss' ? 1.56 : 0.72) : 0.65,
+            sofaSit ? (sofaPose === 'kiss' ? 0.14 : 0.24) : 0.08,
+          ]}
         >
-          <octahedronGeometry args={[0.055, 0]} />
+          <octahedronGeometry args={[sofaPose === 'kiss' && sofaSit ? 0.085 : 0.055, 0]} />
           <meshStandardMaterial
             color="#ffd6e7"
-            emissive="#ff5288"
-            emissiveIntensity={1.6}
+            emissive="#ff4d88"
+            emissiveIntensity={sofaPose === 'kiss' ? 2.2 : 1.6}
             toneMapped={false}
           />
         </mesh>
       )}
 
-      {/* Subtle sparkler held between Rahul & Muskan when walking */}
       {sparklerActive && mode === 'walk' && (
         <group position={[0, 0.72, 0.16]}>
           <mesh rotation={[0.2, 0, 0]}>

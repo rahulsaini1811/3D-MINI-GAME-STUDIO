@@ -3,6 +3,7 @@ import {
   type GameMode,
   type JoystickInput,
   LOVE_MESSAGES,
+  type SofaPose,
   type UploadedMemory,
   type ZoneId,
 } from './types';
@@ -48,6 +49,7 @@ interface PlayableGameState {
   holdingHands: boolean;
   dancing: boolean;
   mode: GameMode;
+  sofaPose: SofaPose;
   joystick: JoystickInput;
 
   // Interactive world state
@@ -91,6 +93,7 @@ interface PlayableGameState {
   setJoystick: (x: number, y: number) => void;
   setNearbyZone: (zone: ZoneId | null) => void;
   setMode: (mode: GameMode) => void;
+  setSofaPose: (pose: SofaPose) => void;
   toggleHoldingHands: () => void;
   toggleDancing: () => void;
 
@@ -136,6 +139,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   holdingHands: true,
   dancing: false,
   mode: 'walk',
+  sofaPose: 'sit',
   joystick: { x: 0, y: 0 },
 
   nearbyZone: null,
@@ -194,6 +198,23 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   setJoystick: (x, y) => set({ joystick: { x, y } }),
   setNearbyZone: (nearbyZone) => set({ nearbyZone }),
   setMode: (mode) => set({ mode, dancing: false }),
+  setSofaPose: (sofaPose) =>
+    set((s) => {
+      const messages: Record<SofaPose, string> = {
+        sit: 'Warmest night holding your hand ❤️🔥',
+        kiss: `Forever yours, ${s.girlNickname} 💋✨`,
+        lap: `Right here on my lap, ${s.girlNickname} 💕`,
+        laying: `Under the moon with you, ${s.girlNickname} 🌙❤️`,
+      };
+      return {
+        sofaPose,
+        mode: 'campfire',
+        holdingHands: true,
+        speechBubble: messages[sofaPose],
+        speechSpeaker: sofaPose === 'lap' ? 'boy' : 'girl',
+        heartBurstId: s.heartBurstId + 1,
+      };
+    }),
   toggleHoldingHands: () =>
     set((s) => ({
       holdingHands: !s.holdingHands,
