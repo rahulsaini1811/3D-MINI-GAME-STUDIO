@@ -35,7 +35,8 @@ export function PlaylistPlayer() {
     const track = DEFAULT_SONGS[currentSongIndex];
     if (!track) return;
 
-    if (!audio.src.endsWith(track.src)) {
+    const cleanRel = track.src.replace(/^\.\//, '');
+    if (!audio.src.endsWith(cleanRel)) {
       audio.src = track.src;
       audio.load();
     }

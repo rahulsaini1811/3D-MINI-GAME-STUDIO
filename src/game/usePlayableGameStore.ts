@@ -10,23 +10,23 @@ import {
 import { WORLD_POSITIONS } from './worldLayout';
 
 export const DEFAULT_SONGS = [
-  { id: 'song-1', title: 'Tuta Jo Kabhi Tara', src: '/audio/song-1.m4a' },
-  { id: 'song-2', title: 'Kaagaz Ke Phool (Tere Liye)', src: '/audio/song-2.m4a' },
-  { id: 'song-3', title: 'Tu Agar Meri (Gehra Hua)', src: '/audio/song-3.m4a' },
+  { id: 'song-1', title: 'Tuta Jo Kabhi Tara', src: './audio/song-1.m4a' },
+  { id: 'song-2', title: 'Kaagaz Ke Phool (Tere Liye)', src: './audio/song-2.m4a' },
+  { id: 'song-3', title: 'Tu Agar Meri (Gehra Hua)', src: './audio/song-3.m4a' },
 ] as const;
 
 export const DEFAULT_TARGET_DATE = '2027-01-01T00:00';
 
 const DEFAULT_MEMORIES: UploadedMemory[] = [
-  { id: 'mem-1', url: '/memories/mem-1.jpg', caption: 'Rahul ✨' },
-  { id: 'mem-2', url: '/memories/mem-2.jpg', caption: 'My Cute Bubu 💕' },
-  { id: 'mem-3', url: '/memories/mem-3.jpg', caption: 'Silly Bubu 🐶' },
-  { id: 'mem-4', url: '/memories/mem-4.jpg', caption: 'Rahul & Muskan <3' },
-  { id: 'mem-5', url: '/memories/mem-5.jpg', caption: 'Late Night Vibes' },
-  { id: 'mem-6', url: '/memories/mem-6.jpg', caption: 'Rider Rahul 🏍️' },
-  { id: 'mem-7', url: '/memories/mem-7.jpg', caption: 'Flowers For Bubu 🌸' },
-  { id: 'mem-8', url: '/memories/mem-8.jpg', caption: 'Lakeside Muskan 🌊' },
-  { id: 'mem-9', url: '/memories/mem-9.jpg', caption: 'Golden Memories' },
+  { id: 'mem-1', url: './memories/mem-1.jpg', caption: 'Rahul ✨' },
+  { id: 'mem-2', url: './memories/mem-2.jpg', caption: 'My Cute Bubu 💕' },
+  { id: 'mem-3', url: './memories/mem-3.jpg', caption: 'Silly Bubu 🐶' },
+  { id: 'mem-4', url: './memories/mem-4.jpg', caption: 'Rahul & Muskan <3' },
+  { id: 'mem-5', url: './memories/mem-5.jpg', caption: 'Late Night Vibes' },
+  { id: 'mem-6', url: './memories/mem-6.jpg', caption: 'Rider Rahul 🏍️' },
+  { id: 'mem-7', url: './memories/mem-7.jpg', caption: 'Flowers For Bubu 🌸' },
+  { id: 'mem-8', url: './memories/mem-8.jpg', caption: 'Lakeside Muskan 🌊' },
+  { id: 'mem-9', url: './memories/mem-9.jpg', caption: 'Golden Memories' },
 ];
 
 interface PlayableGameState {
