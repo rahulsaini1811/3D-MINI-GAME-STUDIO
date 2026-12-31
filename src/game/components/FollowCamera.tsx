@@ -7,9 +7,14 @@ import { cameraBasis, type VehicleTransform, WORLD_POSITIONS } from '../worldLay
 interface FollowCameraProps {
   boatTransformRef: React.MutableRefObject<VehicleTransform>;
   balloonTransformRef: React.MutableRefObject<VehicleTransform>;
+  ferrisGondolaTransformRef: React.MutableRefObject<VehicleTransform>;
 }
 
-export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCameraProps) {
+export function FollowCamera({
+  boatTransformRef,
+  balloonTransformRef,
+  ferrisGondolaTransformRef,
+}: FollowCameraProps) {
   const { camera, gl } = useThree();
   const orbitYawRef = useRef(0);
   const orbitPitchRef = useRef(0.16);
@@ -124,6 +129,16 @@ export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCa
         bl.x + Math.sin(a) * dist,
         bl.y + 2.25 + pitch * 3.4,
         bl.z + Math.cos(a) * dist
+      );
+    } else if (s.mode === 'ferris') {
+      const fg = ferrisGondolaTransformRef.current;
+      desiredTarget.set(fg.x, fg.y + 0.4, fg.z);
+      const dist = 4.65 * s.cameraZoom;
+      const a = fg.ry + 0.14 + yaw;
+      desiredPos.set(
+        fg.x + Math.sin(a) * dist,
+        fg.y + 1.05 + pitch * 2.2,
+        fg.z + Math.cos(a) * dist
       );
     } else if (s.mode === 'campfire') {
       // Front-3/4 cinematic view tailored for each cozy sofa pose!

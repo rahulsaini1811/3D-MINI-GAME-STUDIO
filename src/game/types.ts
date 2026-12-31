@@ -1,7 +1,14 @@
-export type GameMode = 'walk' | 'boat' | 'balloon' | 'campfire' | 'celebrate';
+export type GameMode = 'walk' | 'boat' | 'balloon' | 'ferris' | 'campfire' | 'celebrate';
 export type SofaPose = 'sit' | 'kiss' | 'lap' | 'laying';
 
-export type ZoneId = 'arch' | 'clockTower' | 'photoBooth' | 'balloon' | 'boat' | 'campfire';
+export type ZoneId =
+  | 'arch'
+  | 'clockTower'
+  | 'photoBooth'
+  | 'balloon'
+  | 'ferris'
+  | 'boat'
+  | 'campfire';
 
 export interface InteractableZone {
   id: ZoneId;
@@ -10,7 +17,7 @@ export interface InteractableZone {
   x: number;
   z: number;
   radius: number;
-  icon: 'arch' | 'tower' | 'photo' | 'balloon' | 'boat' | 'fire';
+  icon: 'arch' | 'tower' | 'photo' | 'balloon' | 'ferris' | 'boat' | 'fire';
   color: string;
 }
 

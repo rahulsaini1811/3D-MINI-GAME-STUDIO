@@ -129,7 +129,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   boyName: 'Rahul',
   girlName: 'Muskan',
   girlNickname: 'Bubu',
-  showNicknamePrimary: true,
+  showNicknamePrimary: false,
 
   currentYearLabel: '2026',
   targetYearLabel: '2027',
@@ -275,6 +275,14 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
         speechSpeaker: 'girl',
         heartBurstId: s.heartBurstId + 1,
       });
+    } else if (zone === 'ferris') {
+      set({
+        mode: 'ferris',
+        vehicleSeated: true,
+        speechBubble: `Top of the Ferris wheel with you, ${s.girlName} (${s.girlNickname})! 🎡✨`,
+        speechSpeaker: 'boy',
+        heartBurstId: s.heartBurstId + 1,
+      });
     } else if (zone === 'boat') {
       set({
         mode: 'boat',
@@ -307,6 +315,12 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
         mode: 'walk',
         playerPos: [WORLD_POSITIONS.balloon.x + 2.2, WORLD_POSITIONS.balloon.z + 1.5],
         playerYaw: 0.8,
+      });
+    } else if (s.mode === 'ferris') {
+      set({
+        mode: 'walk',
+        playerPos: [WORLD_POSITIONS.ferrisWheel.x - 2.4, WORLD_POSITIONS.ferrisWheel.z + 2.2],
+        playerYaw: -0.6,
       });
     } else if (s.mode === 'campfire') {
       set({

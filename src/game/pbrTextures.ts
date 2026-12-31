@@ -510,6 +510,70 @@ export function createWickerBasketPBR(size: number): PBRMapSet {
 }
 
 /**
+ * Classic warm honey-amber clinker plank wooden rowboat PBR maps matching the user's reference boat.
+ */
+export function createBoatWoodPlanksPBR(size: number): PBRMapSet {
+  const rng = createSeededRandom(909);
+  const [colC, colCtx] = makeCanvas(size);
+  const [bmpC, bmpCtx] = makeCanvas(size);
+  const [rghC, rghCtx] = makeCanvas(size);
+
+  colCtx.fillStyle = '#c47a32';
+  colCtx.fillRect(0, 0, size, size);
+  bmpCtx.fillStyle = '#909090';
+  bmpCtx.fillRect(0, 0, size, size);
+  rghCtx.fillStyle = '#a8a8a8';
+  rghCtx.fillRect(0, 0, size, size);
+
+  const planks = 6;
+  const ph = size / planks;
+  const baseColors = ['#d9893e', '#cc7c32', '#df9247', '#c2712c', '#d4843a', '#ba6a28'];
+
+  for (let i = 0; i < planks; i++) {
+    const y = i * ph;
+    const grad = colCtx.createLinearGradient(0, y, 0, y + ph);
+    grad.addColorStop(0, baseColors[i % baseColors.length]);
+    grad.addColorStop(0.84, '#b86826');
+    grad.addColorStop(1, '#7c3f14');
+    colCtx.fillStyle = grad;
+    colCtx.fillRect(0, y, size, ph);
+
+    // Subtle horizontal wood grain streaks
+    for (let g = 0; g < 18; g++) {
+      const gy = y + rng() * (ph - 4);
+      colCtx.fillStyle = rng() > 0.5 ? 'rgba(255, 210, 150, 0.14)' : 'rgba(92, 46, 16, 0.16)';
+      colCtx.fillRect(0, gy, size, 1.5);
+    }
+
+    // Raised lapstrake plank edge in bump map
+    const bGrad = bmpCtx.createLinearGradient(0, y, 0, y + ph);
+    bGrad.addColorStop(0, '#c8c8c8');
+    bGrad.addColorStop(0.88, '#929292');
+    bGrad.addColorStop(1, '#282828');
+    bmpCtx.fillStyle = bGrad;
+    bmpCtx.fillRect(0, y, size, ph);
+
+    // Dark plank seam line
+    colCtx.fillStyle = 'rgba(72, 34, 10, 0.72)';
+    colCtx.fillRect(0, y + ph - 3, size, 3);
+  }
+
+  const map = configureTexture(colC, 2, 1, true);
+  const bumpMap = configureTexture(bmpC, 2, 1, false);
+  const roughnessMap = configureTexture(rghC, 2, 1, false);
+  return {
+    map,
+    bumpMap,
+    roughnessMap,
+    dispose: () => {
+      map.dispose();
+      bumpMap.dispose();
+      roughnessMap.dispose();
+    },
+  };
+}
+
+/**
  * Soft radial alpha sprite for smoke wisps and glowing embers.
  */
 export function createSoftGlowSprite(): THREE.CanvasTexture {

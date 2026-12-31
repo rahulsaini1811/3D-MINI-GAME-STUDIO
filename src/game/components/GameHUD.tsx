@@ -381,7 +381,7 @@ export function GameHUD() {
           </div>
         )}
 
-        {(mode === 'boat' || mode === 'balloon') && (
+        {(mode === 'boat' || mode === 'balloon' || mode === 'ferris') && (
           <div className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-xl">
             <button
               type="button"
@@ -405,9 +405,11 @@ export function GameHUD() {
               ? 'Return to Shore'
               : mode === 'balloon'
                 ? 'Land Balloon'
-                : mode === 'campfire'
-                  ? 'Stand Up'
-                  : 'Walk Around'}
+                : mode === 'ferris'
+                  ? 'Exit Ferris Wheel'
+                  : mode === 'campfire'
+                    ? 'Stand Up'
+                    : 'Walk Around'}
           </motion.button>
         ) : (
           activeZoneMeta && (
@@ -661,6 +663,16 @@ export function GameHUD() {
                   className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 hover:bg-white/20 cursor-pointer"
                 >
                   🎉 Balloon Arch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    interactWithZone('ferris');
+                    toggleCustomizer();
+                  }}
+                  className="px-2.5 py-2 rounded-xl bg-pink-500/20 border border-pink-300/35 hover:bg-pink-500/30 cursor-pointer"
+                >
+                  🎡 Ferris Wheel
                 </button>
                 <button
                   type="button"

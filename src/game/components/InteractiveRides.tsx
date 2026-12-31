@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { QualitySettings } from '@/config/sceneConfig';
 import { createSeededRandom } from '@/utils/device';
 import {
+  createBoatWoodPlanksPBR,
   createSofaFabricPBR,
   createSoftGlowSprite,
   createWickerBasketPBR,
@@ -135,6 +136,8 @@ export function InteractiveRides({
   const interactWithZone = usePlayableGameStore((s) => s.interactWithZone);
 
   const boatRef = useRef<THREE.Group>(null);
+  const leftOarRef = useRef<THREE.Group>(null);
+  const rightOarRef = useRef<THREE.Group>(null);
   const boatAngleRef = useRef(0.55);
   const balloonRef = useRef<THREE.Group>(null);
   const burnerLightRef = useRef<THREE.PointLight>(null);
@@ -145,6 +148,7 @@ export function InteractiveRides({
 
   // Reusable PBR textures scaled to active graphics profile
   const sofaPBR = useMemo(() => createSofaFabricPBR(settings.textureSize, 3), [settings.textureSize]);
+  const boatPBR = useMemo(() => createBoatWoodPlanksPBR(settings.textureSize), [settings.textureSize]);
   const wickerPBR = useMemo(() => createWickerBasketPBR(settings.textureSize), [settings.textureSize]);
   const woodPBR = useMemo(() => createWoodLogPBR(settings.textureSize), [settings.textureSize]);
   const rugTex = useMemo(() => createWovenRugTexture(), []);
@@ -244,6 +248,7 @@ export function InteractiveRides({
   useEffect(() => {
     return () => {
       sofaPBR.dispose();
+      boatPBR.dispose();
       wickerPBR.dispose();
       woodPBR.dispose();
       rugTex.dispose();
@@ -255,6 +260,7 @@ export function InteractiveRides({
     };
   }, [
     sofaPBR,
+    boatPBR,
     wickerPBR,
     woodPBR,
     rugTex,
@@ -307,6 +313,15 @@ export function InteractiveRides({
         boatRef.current.position.set(WORLD_POSITIONS.boatRest.x, by, WORLD_POSITIONS.boatRest.z);
         boatRef.current.rotation.set(rx, ry, rz);
       }
+    }
+
+    // Gentle synchronized wooden oar rowing animation
+    const oarSweep = mode === 'boat' ? Math.sin(t * 2.2) * 0.34 : Math.sin(t * 0.7) * 0.04;
+    if (leftOarRef.current && rightOarRef.current) {
+      leftOarRef.current.rotation.y = oarSweep;
+      leftOarRef.current.rotation.z = mode === 'boat' ? 0.55 + Math.cos(t * 2.2) * 0.16 : 0.7;
+      rightOarRef.current.rotation.y = -oarSweep;
+      rightOarRef.current.rotation.z = mode === 'boat' ? -0.55 - Math.cos(t * 2.2) * 0.16 : -0.7;
     }
 
     // Hot Air Balloon lift & gentle realistic sway with lockstep transform sync
@@ -408,27 +423,60 @@ export function InteractiveRides({
         }}
         name="romantic-fairy-boat"
       >
-        {/* Outer painted emerald hull */}
+        {/* Outer classic honey-amber wooden plank rowboat hull */}
         <mesh position={[0, 0.16, 0]} scale={[1.18, 0.56, 2.02]} castShadow receiveShadow>
           <cylinderGeometry args={[1.0, 0.62, 1.0, 24]} />
-          <meshPhysicalMaterial color="#125849" roughness={0.44} clearcoat={0.32} />
+          <meshStandardMaterial
+            map={boatPBR.map}
+            bumpMap={boatPBR.bumpMap}
+            bumpScale={0.05}
+            roughnessMap={boatPBR.roughnessMap}
+            roughness={0.62}
+          />
         </mesh>
-        {/* Inner varnished teak wooden deck floor (top = BOAT_METRICS.floorY = 0.24) */}
+        {/* Dark mahogany bow stem strip matching reference boat */}
+        <mesh position={[0, 0.25, 1.86]} rotation={[0.48, 0, 0]} castShadow>
+          <boxGeometry args={[0.13, 0.68, 0.14]} />
+          <meshStandardMaterial color="#783c15" roughness={0.65} />
+        </mesh>
+        {/* Inner varnished warm cedar wooden deck floor (top = BOAT_METRICS.floorY = 0.24) */}
         <mesh position={[0, BOAT_METRICS.floorY - 0.04, 0]} scale={[1.08, 1.0, 1.88]} receiveShadow>
           <cylinderGeometry args={[0.92, 0.86, 0.08, 24]} />
           <meshStandardMaterial
-            map={woodPBR.map}
-            bumpMap={woodPBR.bumpMap}
+            map={boatPBR.map}
+            bumpMap={boatPBR.bumpMap}
             bumpScale={0.025}
-            roughness={0.72}
-            color="#d8be9e"
+            roughness={0.68}
+            color="#a96028"
           />
         </mesh>
-        {/* Wooden gunwale side rim trim */}
-        <mesh position={[0, 0.48, 0]} scale={[1.16, 1, 1.98]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.97, 0.055, 8, 32]} />
-          <meshStandardMaterial color="#6e472b" roughness={0.62} />
+        {/* Rich dark walnut/mahogany wooden gunwale rim trim */}
+        <mesh position={[0, 0.44, 0]} scale={[1.17, 1, 2.0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.99, 0.058, 8, 32]} />
+          <meshStandardMaterial color="#8f4818" roughness={0.55} />
         </mesh>
+
+        {/* Pair of animated wooden oars mounted on side oarlocks */}
+        <group ref={leftOarRef} position={[-1.12, 0.52, -0.08]} rotation={[0, 0, 0.7]}>
+          <mesh position={[-0.75, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.032, 0.04, 1.65, 8]} />
+            <meshStandardMaterial color="#d48940" roughness={0.62} />
+          </mesh>
+          <mesh position={[-1.58, 0, 0]} scale={[1.4, 0.25, 0.55]} castShadow>
+            <boxGeometry args={[0.38, 0.22, 0.34]} />
+            <meshStandardMaterial color="#bd6e26" roughness={0.68} />
+          </mesh>
+        </group>
+        <group ref={rightOarRef} position={[1.12, 0.52, -0.08]} rotation={[0, 0, -0.7]}>
+          <mesh position={[0.75, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.032, 0.04, 1.65, 8]} />
+            <meshStandardMaterial color="#d48940" roughness={0.62} />
+          </mesh>
+          <mesh position={[1.58, 0, 0]} scale={[1.4, 0.25, 0.55]} castShadow>
+            <boxGeometry args={[0.38, 0.22, 0.34]} />
+            <meshStandardMaterial color="#bd6e26" roughness={0.68} />
+          </mesh>
+        </group>
 
         {/* Two comfortable individual upholstered passenger seats facing forward (+Z) */}
         <PassengerSeat

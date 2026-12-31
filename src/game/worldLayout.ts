@@ -62,6 +62,18 @@ export const BOAT_METRICS = {
   standZ: 0.26,
 } as const;
 
+export const FERRIS_METRICS = {
+  centerY: 5.5,
+  radius: 4.1,
+  gondolaCount: 8,
+  gondolaFloorY: -0.68,
+  gondolaSeatTopY: -0.14, // -0.68 + 0.54 = boot soles flush on gondola floor!
+  gondolaSeatZ: -0.22,
+  leftSeatX: -0.36,
+  rightSeatX: 0.36,
+  rotationY: -0.45,
+} as const;
+
 export interface VehicleTransform {
   x: number;
   y: number;
@@ -75,7 +87,8 @@ export const WORLD_POSITIONS = {
   arch: { x: 0, z: 8.6 },
   clockTower: { x: 0, z: -2.2 },
   plazaCenter: { x: 0, z: -0.6 },
-  photoBooth: { x: 6.8, z: -6.8 },
+  photoBooth: { x: 6.2, z: -7.2 },
+  ferrisWheel: { x: 10.6, z: -2.8 },
   balloon: { x: -8.6, z: -3.2 },
   boatDock: { x: 12.6, z: 6.2 },
   boatRest: { x: 15.6, z: 8.6 },
@@ -126,6 +139,16 @@ export const INTERACTABLE_ZONES: InteractableZone[] = [
     radius: 3.4,
     icon: 'balloon',
     color: '#70e1ff',
+  },
+  {
+    id: 'ferris',
+    label: 'Ferris Wheel',
+    actionLabel: 'Ride Ferris Wheel',
+    x: WORLD_POSITIONS.ferrisWheel.x - 1.2,
+    z: WORLD_POSITIONS.ferrisWheel.z + 1.8,
+    radius: 3.8,
+    icon: 'ferris',
+    color: '#f472b6',
   },
   {
     id: 'boat',

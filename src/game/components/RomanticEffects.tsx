@@ -10,17 +10,17 @@ import { WORLD_POSITIONS } from '../worldLayout';
 /** Draws a real photo center-cropped cleanly onto a white Polaroid frame texture. */
 function buildPolaroidTexture(img: HTMLImageElement, caption: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 384;
-  canvas.height = 440;
+  canvas.width = 256;
+  canvas.height = 294;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#fffdf9';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const boxX = 22;
-    const boxY = 22;
-    const boxW = 340;
-    const boxH = 340;
+    const boxX = 14;
+    const boxY = 14;
+    const boxW = 228;
+    const boxH = 228;
     const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
     let sx = 0;
     let sy = 0;
@@ -36,10 +36,10 @@ function buildPolaroidTexture(img: HTMLImageElement, caption: string): THREE.Can
     ctx.drawImage(img, sx, sy, sw, sh, boxX, boxY, boxW, boxH);
 
     ctx.fillStyle = '#334155';
-    ctx.font = 'italic 22px Georgia, serif';
+    ctx.font = 'italic 15px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(caption, canvas.width / 2, 404);
+    ctx.fillText(caption, canvas.width / 2, 268);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

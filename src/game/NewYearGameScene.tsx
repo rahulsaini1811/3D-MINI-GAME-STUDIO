@@ -9,6 +9,7 @@ import { Ocean } from '@/components/Environment/Ocean';
 import type { QualitySettings } from '@/config/sceneConfig';
 import { ChibiCouple } from './components/ChibiCouple';
 import { ClockTowerPlaza } from './components/ClockTowerPlaza';
+import { FerrisWheel } from './components/FerrisWheel';
 import { FollowCamera } from './components/FollowCamera';
 import { InteractiveRides } from './components/InteractiveRides';
 import { IslandWorld } from './components/IslandWorld';
@@ -41,6 +42,14 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
     x: WORLD_POSITIONS.balloon.x,
     y: 0.72,
     z: WORLD_POSITIONS.balloon.z,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+  });
+  const ferrisGondolaTransformRef = useRef<VehicleTransform>({
+    x: WORLD_POSITIONS.ferrisWheel.x,
+    y: 1.5,
+    z: WORLD_POSITIONS.ferrisWheel.z,
     rx: 0,
     ry: 0,
     rz: 0,
@@ -196,6 +205,7 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
       />
       <IslandWorld settings={settings} />
       <ClockTowerPlaza />
+      <FerrisWheel ferrisGondolaTransformRef={ferrisGondolaTransformRef} />
       <InteractiveRides
         boatTransformRef={boatTransformRef}
         balloonTransformRef={balloonTransformRef}
@@ -204,6 +214,7 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
       <ChibiCouple
         boatTransformRef={boatTransformRef}
         balloonTransformRef={balloonTransformRef}
+        ferrisGondolaTransformRef={ferrisGondolaTransformRef}
       />
       <RomanticEffects />
 
@@ -230,6 +241,7 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
       <FollowCamera
         boatTransformRef={boatTransformRef}
         balloonTransformRef={balloonTransformRef}
+        ferrisGondolaTransformRef={ferrisGondolaTransformRef}
       />
       <PostFX enabled={settings.bloom} />
     </>

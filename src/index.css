@@ -16,6 +16,11 @@
       system-ui,
       -apple-system,
       sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 }
 

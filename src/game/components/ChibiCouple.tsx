@@ -8,6 +8,7 @@ import { usePlayableGameStore } from '../usePlayableGameStore';
 import {
   BALLOON_METRICS,
   BOAT_METRICS,
+  FERRIS_METRICS,
   SOFA_METRICS,
   type VehicleTransform,
   WORLD_POSITIONS,
@@ -19,7 +20,7 @@ interface CharacterProps {
   baseRotationY?: number;
   walking: boolean;
   sitting: boolean;
-  vehicleMode: 'boat' | 'balloon' | null;
+  vehicleMode: 'boat' | 'balloon' | 'ferris' | null;
   vehicleSeated: boolean;
   sofaSit: boolean;
   sofaPose: SofaPose;
@@ -258,6 +259,28 @@ function CharacterRig({
           rArmRx = -0.2;
           rArmRz = -0.1;
         }
+      }
+    } else if (vehicleMode === 'ferris') {
+      if (vehicleSeated) {
+        px = isGirl ? FERRIS_METRICS.rightSeatX : FERRIS_METRICS.leftSeatX;
+        py = FERRIS_METRICS.gondolaSeatTopY;
+        pz = FERRIS_METRICS.gondolaSeatZ;
+        ry = isGirl ? -0.06 : 0.06;
+        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
+        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+        lArmRx = -0.62;
+        rArmRx = -0.62;
+      } else {
+        px = isGirl ? FERRIS_METRICS.rightSeatX : FERRIS_METRICS.leftSeatX;
+        py = FERRIS_METRICS.gondolaFloorY + 0.56;
+        pz = 0.2;
+        ry = 0;
+        lArmRx = -0.35;
+        rArmRx = -0.35;
       }
     } else if (vehicleMode === 'balloon') {
       if (vehicleSeated) {
@@ -667,9 +690,14 @@ function CharacterRig({
 interface ChibiCoupleProps {
   boatTransformRef: React.MutableRefObject<VehicleTransform>;
   balloonTransformRef: React.MutableRefObject<VehicleTransform>;
+  ferrisGondolaTransformRef: React.MutableRefObject<VehicleTransform>;
 }
 
-export function ChibiCouple({ boatTransformRef, balloonTransformRef }: ChibiCoupleProps) {
+export function ChibiCouple({
+  boatTransformRef,
+  balloonTransformRef,
+  ferrisGondolaTransformRef,
+}: ChibiCoupleProps) {
   const groupRef = useRef<THREE.Group>(null);
   const sparklerRef = useRef<THREE.Mesh>(null);
   const joinedHeartRef = useRef<THREE.Mesh>(null);
@@ -713,6 +741,10 @@ export function ChibiCouple({ boatTransformRef, balloonTransformRef }: ChibiCoup
       const bl = balloonTransformRef.current;
       groupRef.current.position.set(bl.x, bl.y, bl.z);
       groupRef.current.rotation.set(bl.rx, bl.ry, bl.rz);
+    } else if (mode === 'ferris') {
+      const fg = ferrisGondolaTransformRef.current;
+      groupRef.current.position.set(fg.x, fg.y, fg.z);
+      groupRef.current.rotation.set(fg.rx, fg.ry, fg.rz);
     } else if (mode === 'campfire') {
       groupRef.current.position.set(
         WORLD_POSITIONS.sofa.x,
@@ -738,7 +770,8 @@ export function ChibiCouple({ boatTransformRef, balloonTransformRef }: ChibiCoup
   });
 
   const sofaSit = mode === 'campfire';
-  const vehicleMode = mode === 'boat' || mode === 'balloon' ? mode : null;
+  const vehicleMode =
+    mode === 'boat' || mode === 'balloon' || mode === 'ferris' ? mode : null;
   const facingEachOther = mode === 'celebrate' || (!isMoving && mode === 'walk' && !holdingHands);
 
   return (
