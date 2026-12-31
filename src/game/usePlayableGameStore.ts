@@ -47,6 +47,7 @@ interface PlayableGameState {
   playerYaw: number;
   isMoving: boolean;
   holdingHands: boolean;
+  hugging: boolean;
   dancing: boolean;
   mode: GameMode;
   sofaPose: SofaPose;
@@ -100,6 +101,7 @@ interface PlayableGameState {
   setVehicleSeated: (seated: boolean) => void;
   toggleVehicleSeated: () => void;
   toggleHoldingHands: () => void;
+  toggleHugging: () => void;
   toggleDancing: () => void;
 
   interactWithZone: (zone: ZoneId) => void;
@@ -144,6 +146,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   playerYaw: Math.PI,
   isMoving: false,
   holdingHands: true,
+  hugging: false,
   dancing: false,
   mode: 'walk',
   sofaPose: 'sit',
@@ -221,12 +224,14 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     set((s) => {
       const messages: Record<SofaPose, string> = {
         sit: 'Warmest night holding your hand ❤️🔥',
+        hug: "Some hugs say what words can't. ❤️",
         kiss: `Forever yours, ${s.girlNickname} 💋✨`,
         lap: `Right here on my lap, ${s.girlNickname} 💕`,
         laying: `Under the moon with you, ${s.girlNickname} 🌙❤️`,
       };
       return {
         sofaPose,
+        hugging: sofaPose === 'hug',
         mode: 'campfire',
         holdingHands: true,
         speechBubble: messages[sofaPose],
@@ -237,12 +242,26 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   toggleHoldingHands: () =>
     set((s) => ({
       holdingHands: !s.holdingHands,
+      hugging: false,
       speechBubble: !s.holdingHands ? 'Holding your hand forever 💕' : 'Right beside you!',
       speechSpeaker: 'girl',
     })),
+  toggleHugging: () =>
+    set((s) => {
+      const next = !s.hugging;
+      return {
+        hugging: next,
+        dancing: false,
+        sofaPose: s.mode === 'campfire' ? (next ? 'hug' : 'sit') : s.sofaPose,
+        heartBurstId: next ? s.heartBurstId + 1 : s.heartBurstId,
+        speechBubble: next ? "Some hugs say what words can't. ❤️" : null,
+        speechSpeaker: 'girl',
+      };
+    }),
   toggleDancing: () =>
     set((s) => ({
       dancing: !s.dancing,
+      hugging: false,
       mode: 'walk',
       heartBurstId: !s.dancing ? s.heartBurstId + 1 : s.heartBurstId,
       speechBubble: !s.dancing ? `Dance with me ${s.girlNickname}! 🎶` : null,
@@ -313,29 +332,33 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     if (s.mode === 'boat') {
       set({
         mode: 'walk',
+        hugging: false,
         playerPos: [WORLD_POSITIONS.boatDock.x - 1.2, WORLD_POSITIONS.boatDock.z],
         playerYaw: -Math.PI / 2,
       });
     } else if (s.mode === 'balloon') {
       set({
         mode: 'walk',
+        hugging: false,
         playerPos: [WORLD_POSITIONS.balloon.x + 2.2, WORLD_POSITIONS.balloon.z + 1.5],
         playerYaw: 0.8,
       });
     } else if (s.mode === 'ferris') {
       set({
         mode: 'walk',
+        hugging: false,
         playerPos: [WORLD_POSITIONS.ferrisWheel.x - 2.4, WORLD_POSITIONS.ferrisWheel.z + 2.2],
         playerYaw: -0.6,
       });
     } else if (s.mode === 'campfire') {
       set({
         mode: 'walk',
+        hugging: false,
         playerPos: [WORLD_POSITIONS.sofa.x - 2.2, WORLD_POSITIONS.sofa.z + 1.4],
         playerYaw: -0.6,
       });
     } else {
-      set({ mode: 'walk' });
+      set({ mode: 'walk', hugging: false });
     }
   },
 

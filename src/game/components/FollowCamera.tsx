@@ -146,7 +146,7 @@ export function FollowCamera({
       const sz = WORLD_POSITIONS.sofa.z;
       const fx = WORLD_POSITIONS.campfire.x;
       const fz = WORLD_POSITIONS.campfire.z;
-      const isClosePose = s.sofaPose === 'kiss';
+      const isClosePose = s.sofaPose === 'kiss' || s.sofaPose === 'hug';
       const isWidePose = s.sofaPose === 'lap' || s.sofaPose === 'laying';
       desiredTarget.set(
         isClosePose ? sx : sx * 0.75 + fx * 0.25,

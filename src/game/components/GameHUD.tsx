@@ -168,6 +168,7 @@ export function GameHUD() {
   const currentSongIndex = usePlayableGameStore((s) => s.currentSongIndex);
   const customizerOpen = usePlayableGameStore((s) => s.customizerOpen);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
+  const hugging = usePlayableGameStore((s) => s.hugging);
   const dancing = usePlayableGameStore((s) => s.dancing);
   const memories = usePlayableGameStore((s) => s.memories);
 
@@ -188,6 +189,7 @@ export function GameHUD() {
   const triggerFirework = usePlayableGameStore((s) => s.triggerFirework);
   const triggerHeartBurst = usePlayableGameStore((s) => s.triggerHeartBurst);
   const toggleHoldingHands = usePlayableGameStore((s) => s.toggleHoldingHands);
+  const toggleHugging = usePlayableGameStore((s) => s.toggleHugging);
   const toggleDancing = usePlayableGameStore((s) => s.toggleDancing);
   const toggleCustomizer = usePlayableGameStore((s) => s.toggleCustomizer);
   const toggleSound = usePlayableGameStore((s) => s.toggleSound);
@@ -310,6 +312,17 @@ export function GameHUD() {
         </button>
         <button
           type="button"
+          onClick={toggleHugging}
+          title="Hug (works everywhere: sofa, wheel, boat, balloon)"
+          className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-base hover:scale-105 transition cursor-pointer ${
+            hugging ? 'bg-rose-500/50 border-rose-300 shadow-lg' : ''
+          }`}
+          aria-label="Hug"
+        >
+          🤗
+        </button>
+        <button
+          type="button"
           onClick={toggleDancing}
           title="Toggle Couple Dance"
           className={`w-11 h-11 rounded-full glass-panel flex items-center justify-center text-xs font-bold hover:scale-105 transition cursor-pointer ${
@@ -361,6 +374,7 @@ export function GameHUD() {
             {(
               [
                 { id: 'sit', label: 'Sit' },
+                { id: 'hug', label: 'Hug' },
                 { id: 'kiss', label: 'Kiss' },
                 { id: 'lap', label: 'Lap' },
                 { id: 'laying', label: 'Laying' },
@@ -390,6 +404,17 @@ export function GameHUD() {
               className="px-4 py-1.5 rounded-full text-xs font-semibold bg-gradient-to-r from-sky-500/80 to-pink-500/80 text-white hover:brightness-110 transition cursor-pointer"
             >
               {vehicleSeated ? 'Stand Up' : 'Sit Down'}
+            </button>
+            <button
+              type="button"
+              onClick={toggleHugging}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                hugging
+                  ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow'
+                  : 'text-pink-100 hover:bg-white/15'
+              }`}
+            >
+              🤗 {hugging ? 'Stop Hug' : 'Hug'}
             </button>
           </div>
         )}

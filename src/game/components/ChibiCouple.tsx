@@ -25,6 +25,7 @@ interface CharacterProps {
   sofaSit: boolean;
   sofaPose: SofaPose;
   holdingHandsOnSofa: boolean;
+  hugging: boolean;
   dancing: boolean;
   label: string;
   showHeartBadge?: boolean;
@@ -45,6 +46,7 @@ function CharacterRig({
   sofaSit,
   sofaPose,
   holdingHandsOnSofa,
+  hugging,
   dancing,
   label,
   showHeartBadge = false,
@@ -143,6 +145,25 @@ function CharacterRig({
             rArmRz = 0.1;
           }
         }
+      } else if (sofaPose === 'hug') {
+        // Warm cozy chest-to-chest hug matching reference photo (eyes closed, heads resting softly!)
+        px = isGirl ? 0.16 : -0.16;
+        py = SOFA_HIP_Y;
+        pz = -0.02;
+        ry = isGirl ? -0.45 : 0.45;
+        torsoRx = 0.08 + Math.sin(t * 1.3) * 0.014;
+        headRy = isGirl ? -0.78 : 0.78;
+        headRx = isGirl ? 0.12 : 0.24;
+        headRz = isGirl ? 0.18 : -0.14;
+        eyesClosed = true;
+        lThighRx = -Math.PI / 2 + 0.05;
+        rThighRx = -Math.PI / 2 + 0.05;
+        lKneeRx = Math.PI / 2 - 0.06;
+        rKneeRx = Math.PI / 2 - 0.06;
+        lArmRx = -1.18;
+        lArmRz = -0.34;
+        rArmRx = -1.18;
+        rArmRz = 0.34;
       } else if (sofaPose === 'kiss') {
         // Hips angled slightly forward so all 4 boots stay flat on the woven rug (zero sofa clipping!),
         // while upper bodies & heads turn tenderly inward toward each other for the kiss!
@@ -262,69 +283,126 @@ function CharacterRig({
       }
     } else if (vehicleMode === 'ferris') {
       if (vehicleSeated) {
-        px = isGirl ? FERRIS_METRICS.rightSeatX : FERRIS_METRICS.leftSeatX;
+        px = isGirl
+          ? hugging
+            ? 0.16
+            : FERRIS_METRICS.rightSeatX
+          : hugging
+            ? -0.16
+            : FERRIS_METRICS.leftSeatX;
         py = FERRIS_METRICS.gondolaSeatTopY;
         pz = FERRIS_METRICS.gondolaSeatZ;
-        ry = isGirl ? -0.06 : 0.06;
-        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
-        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
+        ry = hugging ? (isGirl ? -0.42 : 0.42) : isGirl ? -0.06 : 0.06;
+        torsoRx = (hugging ? 0.08 : -0.08) + Math.sin(t * 1.6) * 0.014;
+        headRy = hugging
+          ? isGirl
+            ? -0.72
+            : 0.72
+          : (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0.04;
+        headRz = hugging ? (isGirl ? 0.18 : -0.14) : 0;
+        eyesClosed = hugging;
         lThighRx = -Math.PI / 2 + 0.05;
         rThighRx = -Math.PI / 2 + 0.05;
         lKneeRx = Math.PI / 2 - 0.06;
         rKneeRx = Math.PI / 2 - 0.06;
-        lArmRx = -0.62;
-        rArmRx = -0.62;
+        lArmRx = hugging ? -1.16 : -0.62;
+        lArmRz = hugging ? -0.34 : -0.12;
+        rArmRx = hugging ? -1.16 : -0.62;
+        rArmRz = hugging ? 0.34 : 0.12;
       } else {
-        px = isGirl ? FERRIS_METRICS.rightSeatX : FERRIS_METRICS.leftSeatX;
+        px = isGirl ? (hugging ? 0.16 : FERRIS_METRICS.rightSeatX) : hugging ? -0.16 : FERRIS_METRICS.leftSeatX;
         py = FERRIS_METRICS.gondolaFloorY + 0.56;
         pz = 0.2;
-        ry = 0;
-        lArmRx = -0.35;
-        rArmRx = -0.35;
+        ry = hugging ? (isGirl ? -1.15 : 1.15) : 0;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0;
+        headRz = hugging ? (isGirl ? 0.16 : -0.14) : 0;
+        eyesClosed = hugging;
+        lArmRx = hugging ? -1.16 : -0.35;
+        lArmRz = hugging ? -0.34 : -0.1;
+        rArmRx = hugging ? -1.16 : -0.35;
+        rArmRz = hugging ? 0.34 : 0.1;
       }
     } else if (vehicleMode === 'balloon') {
       if (vehicleSeated) {
-        px = isGirl ? BALLOON_METRICS.rightSeatX : BALLOON_METRICS.leftSeatX;
+        px = isGirl
+          ? hugging
+            ? 0.16
+            : BALLOON_METRICS.rightSeatX
+          : hugging
+            ? -0.16
+            : BALLOON_METRICS.leftSeatX;
         py = BALLOON_METRICS.seatTopY;
         pz = BALLOON_METRICS.seatZ;
-        ry = isGirl ? -0.06 : 0.06;
-        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
-        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
-        headRx = 0.06 + Math.sin(t * 0.9) * 0.025;
+        ry = hugging ? (isGirl ? -0.42 : 0.42) : isGirl ? -0.06 : 0.06;
+        torsoRx = (hugging ? 0.08 : -0.08) + Math.sin(t * 1.6) * 0.014;
+        headRy = hugging
+          ? isGirl
+            ? -0.72
+            : 0.72
+          : (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.12;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0.06;
+        headRz = hugging ? (isGirl ? 0.18 : -0.14) : 0;
+        eyesClosed = hugging;
         lThighRx = -Math.PI / 2 + 0.05;
         rThighRx = -Math.PI / 2 + 0.05;
         lKneeRx = Math.PI / 2 - 0.06;
         rKneeRx = Math.PI / 2 - 0.06;
-        // Relaxed arms resting softly on armrests/laps
-        lArmRx = -0.62;
-        lArmRz = -0.14;
-        rArmRx = -0.62;
-        rArmRz = 0.14;
+        lArmRx = hugging ? -1.16 : -0.62;
+        lArmRz = hugging ? -0.34 : -0.14;
+        rArmRx = hugging ? -1.16 : -0.62;
+        rArmRz = hugging ? 0.34 : 0.14;
       } else {
-        // Smooth transition to standing inside the wicker basket behind the rail
-        px = isGirl ? BALLOON_METRICS.rightSeatX : BALLOON_METRICS.leftSeatX;
+        px = isGirl
+          ? hugging
+            ? 0.16
+            : BALLOON_METRICS.rightSeatX
+          : hugging
+            ? -0.16
+            : BALLOON_METRICS.leftSeatX;
         py = BALLOON_METRICS.standHipY;
         pz = BALLOON_METRICS.standZ;
-        ry = 0;
+        ry = hugging ? (isGirl ? -1.15 : 1.15) : 0;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0;
+        headRz = hugging ? (isGirl ? 0.16 : -0.14) : 0;
+        eyesClosed = hugging;
         torsoRx = Math.sin(t * 1.7) * 0.015;
-        lArmRx = -0.45;
-        rArmRx = -0.45;
+        lArmRx = hugging ? -1.16 : -0.45;
+        lArmRz = hugging ? -0.34 : -0.1;
+        rArmRx = hugging ? -1.16 : -0.45;
+        rArmRz = hugging ? 0.34 : 0.1;
       }
     } else if (vehicleMode === 'boat') {
       if (vehicleSeated) {
-        px = isGirl ? BOAT_METRICS.rightSeatX : BOAT_METRICS.leftSeatX;
+        px = isGirl
+          ? hugging
+            ? 0.16
+            : BOAT_METRICS.rightSeatX
+          : hugging
+            ? -0.16
+            : BOAT_METRICS.leftSeatX;
         py = BOAT_METRICS.seatTopY;
         pz = BOAT_METRICS.seatZ;
-        ry = isGirl ? -0.06 : 0.06;
-        torsoRx = -0.08 + Math.sin(t * 1.8) * 0.014;
-        headRy = (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.1;
-        headRx = 0.05 + Math.sin(t * 0.9) * 0.02;
+        ry = hugging ? (isGirl ? -0.42 : 0.42) : isGirl ? -0.06 : 0.06;
+        torsoRx = (hugging ? 0.08 : -0.08) + Math.sin(t * 1.6) * 0.014;
+        headRy = hugging
+          ? isGirl
+            ? -0.72
+            : 0.72
+          : (isGirl ? -0.14 : 0.14) + Math.sin(t * 0.75) * 0.1;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0.05;
+        headRz = hugging ? (isGirl ? 0.18 : -0.14) : 0;
+        eyesClosed = hugging;
         lThighRx = -Math.PI / 2 + 0.05;
         rThighRx = -Math.PI / 2 + 0.05;
         lKneeRx = Math.PI / 2 - 0.06;
         rKneeRx = Math.PI / 2 - 0.06;
-        // Inner hands close together, outer arms relaxed on armrests
-        if (!isGirl) {
+        if (hugging) {
+          lArmRx = -1.16;
+          lArmRz = -0.34;
+          rArmRx = -1.16;
+          rArmRz = 0.34;
+        } else if (!isGirl) {
           rArmRx = -0.82;
           rArmRz = 0.42;
           lArmRx = -0.6;
@@ -336,15 +414,34 @@ function CharacterRig({
           rArmRz = 0.14;
         }
       } else {
-        // Smooth transition to standing on the teak boat deck
-        px = isGirl ? BOAT_METRICS.rightSeatX : BOAT_METRICS.leftSeatX;
+        px = isGirl ? (hugging ? 0.16 : BOAT_METRICS.rightSeatX) : hugging ? -0.16 : BOAT_METRICS.leftSeatX;
         py = BOAT_METRICS.standHipY;
         pz = BOAT_METRICS.standZ;
-        ry = 0;
+        ry = hugging ? (isGirl ? -1.15 : 1.15) : 0;
+        headRx = hugging ? (isGirl ? 0.12 : 0.24) : 0;
+        headRz = hugging ? (isGirl ? 0.16 : -0.14) : 0;
+        eyesClosed = hugging;
         torsoRx = Math.sin(t * 1.7) * 0.015;
-        lArmRx = 0.08;
-        rArmRx = 0.08;
+        lArmRx = hugging ? -1.16 : 0.08;
+        lArmRz = hugging ? -0.34 : -0.1;
+        rArmRx = hugging ? -1.16 : 0.08;
+        rArmRz = hugging ? 0.34 : 0.1;
       }
+    } else if (hugging) {
+      // Standing warm hug anywhere on the island (including right near the sofa!)
+      px = isGirl ? 0.15 : -0.15;
+      py = STAND_HIP_Y;
+      pz = 0;
+      ry = isGirl ? -1.18 : 1.18;
+      torsoRx = 0.06 + Math.sin(t * 1.3) * 0.015;
+      headRx = isGirl ? 0.12 : 0.24;
+      headRz = isGirl ? 0.18 : -0.14;
+      headRy = 0;
+      eyesClosed = true;
+      lArmRx = -1.18;
+      lArmRz = -0.34;
+      rArmRx = -1.18;
+      rArmRz = 0.34;
     } else if (sitting) {
       py = 0.36;
       lThighRx = -Math.PI / 2 + 0.05;
@@ -658,8 +755,8 @@ function CharacterRig({
             </>
           )}
 
-          {/* Hide cramped side tags during laying/kiss so poses look clean; show speech cleanly overhead */}
-          {(!sofaSit || sofaPose === 'sit' || sofaPose === 'lap') && (
+          {/* Hide cramped side tags during laying/kiss/hug so poses look clean; show speech cleanly overhead */}
+          {!hugging && (!sofaSit || sofaPose === 'sit' || sofaPose === 'lap') && (
             <Html position={[0, 0.54, 0]} center zIndexRange={[10, 0]}>
               <div className="pointer-events-none select-none flex flex-col items-center">
                 <div
@@ -712,6 +809,7 @@ export function ChibiCouple({
   const vehicleSeated = usePlayableGameStore((s) => s.vehicleSeated);
   const isMoving = usePlayableGameStore((s) => s.isMoving);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
+  const hugging = usePlayableGameStore((s) => s.hugging);
   const dancing = usePlayableGameStore((s) => s.dancing);
   const speechBubble = usePlayableGameStore((s) => s.speechBubble);
   const speechSpeaker = usePlayableGameStore((s) => s.speechSpeaker);
@@ -787,6 +885,7 @@ export function ChibiCouple({
         sofaSit={sofaSit}
         sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}
+        hugging={hugging}
         dancing={dancing}
         label={boyName}
         speech={speechSpeaker === 'boy' ? speechBubble : null}
@@ -803,6 +902,7 @@ export function ChibiCouple({
         sofaSit={sofaSit}
         sofaPose={sofaPose}
         holdingHandsOnSofa={holdingHands || sofaSit}
+        hugging={hugging}
         dancing={dancing}
         label={girlLabel}
         showHeartBadge
