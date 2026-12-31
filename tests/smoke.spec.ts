@@ -17,7 +17,7 @@ test('renders 3D New Year scene and interactive controls without errors', async 
   await expect(page.getByText(/For Aarav/i)).toBeVisible();
 
   // Trigger a firework burst
-  await page.getByRole('button', { name: 'Firework' }).click();
+  await page.getByRole('button', { name: 'Firework', exact: true }).click();
 
   expect(errors).toEqual([]);
 });
