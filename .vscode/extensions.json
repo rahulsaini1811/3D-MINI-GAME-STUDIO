@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "usernamehw.errorlens",
+    "eamodio.gitlens",
+    "dsznajder.es7-react-js-snippets",
+    "cesium.gltf-vscode",
+    "pablodegroot.glsl-intellisense",
+    "BhushanWagh.three-shader-reader"
+  ]
+}
