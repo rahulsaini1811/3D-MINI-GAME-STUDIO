@@ -37,9 +37,9 @@ interface IslandProps {
 
 export function Island({ sandColor = '#d8b784', grassColor = '#2d6a4f' }: IslandProps) {
   const stones = useMemo(() => {
-    return Array.from({ length: 7 }, (_, i) => ({
-      position: [Math.sin(i * 0.52) * 0.35, 0.54, 0.5 + i * 0.54] as [number, number, number],
-      scale: [0.36 + (i % 2) * 0.08, 0.06, 0.24] as [number, number, number],
+    return Array.from({ length: 6 }, (_, i) => ({
+      position: [Math.sin(i * 0.55) * 0.3, 0.56, 0.45 + i * 0.48] as [number, number, number],
+      scale: [0.32 + (i % 2) * 0.06, 0.05, 0.24] as [number, number, number],
       rotationY: randomRange(-0.25, 0.25),
     }));
   }, []);
@@ -77,8 +77,14 @@ export function Island({ sandColor = '#d8b784', grassColor = '#2d6a4f' }: Island
 
       {/* Decorative stone pathway */}
       {stones.map((stone, idx) => (
-        <mesh key={idx} position={stone.position} rotation={[0, stone.rotationY, 0]} receiveShadow>
-          <cylinderGeometry args={[0.45, 0.5, 1, 7]} />
+        <mesh
+          key={idx}
+          position={stone.position}
+          scale={stone.scale}
+          rotation={[0, stone.rotationY, 0]}
+          receiveShadow
+        >
+          <cylinderGeometry args={[0.85, 0.95, 1, 7]} />
           <meshStandardMaterial color="#9aa4b2" roughness={0.9} flatShading />
         </mesh>
       ))}
