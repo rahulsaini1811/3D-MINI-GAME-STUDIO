@@ -12,9 +12,9 @@ interface FollowCameraProps {
 export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCameraProps) {
   const { camera, gl } = useThree();
   const orbitYawRef = useRef(0);
-  const orbitPitchRef = useRef(0.28);
+  const orbitPitchRef = useRef(0.16);
   const targetYawRef = useRef(0);
-  const targetPitchRef = useRef(0.28);
+  const targetPitchRef = useRef(0.16);
   const draggingRef = useRef(false);
   const lastPtrRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const lookTargetRef = useRef(new THREE.Vector3(0, 2.2, 4));
@@ -26,7 +26,7 @@ export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCa
     if (cameraResetId !== lastResetRef.current) {
       lastResetRef.current = cameraResetId;
       targetYawRef.current = 0;
-      targetPitchRef.current = 0.28;
+      targetPitchRef.current = 0.16;
     }
   }, [cameraResetId]);
 
@@ -40,7 +40,7 @@ export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCa
       targetPitchRef.current = 0.12;
     } else if (mode === 'walk') {
       targetYawRef.current = 0;
-      targetPitchRef.current = 0.2;
+      targetPitchRef.current = 0.16;
     }
   }, [mode]);
 
@@ -154,12 +154,13 @@ export function FollowCamera({ boatTransformRef, balloonTransformRef }: FollowCa
         WORLD_POSITIONS.clockTower.z + Math.cos(yaw) * dist
       );
     } else {
+      // Closer, lower cozy third-person follow camera behind Rahul & Bubu
       const [px, pz] = s.playerPos;
-      desiredTarget.set(px, 3.1, pz - 3.0);
-      const dist = 13.8 * s.cameraZoom;
+      desiredTarget.set(px, 1.85, pz - 1.1);
+      const dist = 7.4 * s.cameraZoom;
       desiredPos.set(
         px + Math.sin(yaw) * Math.cos(pitch) * dist,
-        2.0 + Math.sin(pitch) * dist,
+        1.45 + Math.sin(pitch) * dist,
         pz + Math.cos(yaw) * Math.cos(pitch) * dist
       );
     }
