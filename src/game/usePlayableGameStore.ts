@@ -66,6 +66,8 @@ interface PlayableGameState {
 
   // Audio playlist state
   soundEnabled: boolean;
+  isMusicPlaying: boolean;
+  musicPlayTrigger: number;
   currentSongIndex: number;
 
   // Camera & UI
@@ -110,6 +112,8 @@ interface PlayableGameState {
   toggleSparkler: () => void;
 
   setSoundEnabled: (enabled: boolean) => void;
+  setMusicPlaying: (playing: boolean) => void;
+  requestMusicPlay: () => void;
   toggleSound: () => void;
   nextSong: () => void;
   prevSong: () => void;
@@ -156,6 +160,8 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   sparklerActive: true,
 
   soundEnabled: true,
+  isMusicPlaying: false,
+  musicPlayTrigger: 0,
   currentSongIndex: 0,
 
   customizerOpen: false,
@@ -357,7 +363,18 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   toggleSparkler: () => set((s) => ({ sparklerActive: !s.sparklerActive })),
 
   setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
-  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  setMusicPlaying: (isMusicPlaying) => set({ isMusicPlaying }),
+  requestMusicPlay: () =>
+    set((s) => ({ soundEnabled: true, musicPlayTrigger: s.musicPlayTrigger + 1 })),
+  toggleSound: () =>
+    set((s) => {
+      // If browser autoplay blocked playback (soundEnabled was true but not actually playing),
+      // 1 single click starts playing immediately instead of flipping to false!
+      if (!s.isMusicPlaying) {
+        return { soundEnabled: true, musicPlayTrigger: s.musicPlayTrigger + 1 };
+      }
+      return { soundEnabled: false };
+    }),
   nextSong: () =>
     set((s) => ({ currentSongIndex: (s.currentSongIndex + 1) % DEFAULT_SONGS.length })),
   prevSong: () =>

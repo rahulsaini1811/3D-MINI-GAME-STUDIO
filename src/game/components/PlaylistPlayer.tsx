@@ -2,33 +2,48 @@ import { useEffect, useRef } from 'react';
 import { DEFAULT_SONGS, usePlayableGameStore } from '../usePlayableGameStore';
 
 /**
- * Plays the user's 3 uploaded romantic songs continuously on repeat (1 -> 2 -> 3 -> 1).
- * Handles browser autoplay policies cleanly by unlocking playback on the first click/tap/key.
+ * Plays the user's 3 uploaded romantic songs (first 10s trimmed) continuously on repeat.
+ * Starts automatically on load whenever the browser permits autoplay, and unlocks on the
+ * very first tap/click/key with zero double-click race condition on the sound button.
  */
 export function PlaylistPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
   const currentSongIndex = usePlayableGameStore((s) => s.currentSongIndex);
-  const nextSong = usePlayableGameStore((s) => s.nextSong);
+  const musicPlayTrigger = usePlayableGameStore((s) => s.musicPlayTrigger);
 
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'auto';
     audio.volume = 0.65;
+    audio.setAttribute('playsinline', '');
     audioRef.current = audio;
 
     const onEnded = () => {
       usePlayableGameStore.getState().nextSong();
     };
+    const onPlay = () => {
+      usePlayableGameStore.getState().setMusicPlaying(true);
+    };
+    const onPause = () => {
+      usePlayableGameStore.getState().setMusicPlaying(false);
+    };
+
     audio.addEventListener('ended', onEnded);
+    audio.addEventListener('playing', onPlay);
+    audio.addEventListener('pause', onPause);
 
     return () => {
       audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('playing', onPlay);
+      audio.removeEventListener('pause', onPause);
       audio.pause();
       audioRef.current = null;
+      usePlayableGameStore.getState().setMusicPlaying(false);
     };
-  }, [nextSong]);
+  }, []);
 
+  // Load current track and immediately attempt playback
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -42,31 +57,38 @@ export function PlaylistPlayer() {
     }
 
     if (soundEnabled) {
-      const playPromise = audio.play();
-      if (playPromise) {
-        playPromise.catch(() => {
-          // Browser blocked autoplay; will unlock on first user interaction below
-        });
-      }
+      void audio.play().catch(() => {
+        // Autoplay blocked by browser policy; first user interaction unlocks below
+      });
     } else {
       audio.pause();
     }
-  }, [soundEnabled, currentSongIndex]);
+  }, [soundEnabled, currentSongIndex, musicPlayTrigger]);
 
+  // Unlock autoplay on the very first interaction anywhere on screen
   useEffect(() => {
-    const unlock = () => {
+    const unlock = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      // Let the Music toggle button manage its own play/pause via onClick (no double-fire race!)
+      if (target?.closest('[data-music-toggle]')) return;
+
       const audio = audioRef.current;
-      const enabled = usePlayableGameStore.getState().soundEnabled;
-      if (audio && enabled && audio.paused) {
+      const state = usePlayableGameStore.getState();
+      if (audio && state.soundEnabled && audio.paused) {
         void audio.play().catch(() => {
-          // Ignore if still blocked
+          // Will retry on next user gesture
         });
       }
     };
+
     window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchend', unlock, { passive: true });
+    window.addEventListener('click', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
+      window.removeEventListener('click', unlock);
       window.removeEventListener('keydown', unlock);
     };
   }, []);

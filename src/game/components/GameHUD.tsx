@@ -164,7 +164,7 @@ export function GameHUD() {
   const toggleVehicleSeated = usePlayableGameStore((s) => s.toggleVehicleSeated);
   const nearbyZone = usePlayableGameStore((s) => s.nearbyZone);
 
-  const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
+  const isMusicPlaying = usePlayableGameStore((s) => s.isMusicPlaying);
   const currentSongIndex = usePlayableGameStore((s) => s.currentSongIndex);
   const customizerOpen = usePlayableGameStore((s) => s.customizerOpen);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
@@ -258,15 +258,16 @@ export function GameHUD() {
           </button>
           <button
             type="button"
+            data-music-toggle="true"
             onClick={toggleSound}
-            title={soundEnabled ? 'Mute Music' : 'Play Songs on Repeat'}
+            title={isMusicPlaying ? 'Mute Music' : 'Play Songs on Repeat'}
             className="p-2.5 rounded-full glass-panel text-white hover:bg-white/20 cursor-pointer"
             aria-label="Toggle music"
           >
-            {soundEnabled ? (
+            {isMusicPlaying ? (
               <Music className="w-4 h-4 text-emerald-300" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-200" />
+              <VolumeX className="w-4 h-4 text-amber-200 animate-pulse" />
             )}
           </button>
           <button
@@ -337,7 +338,7 @@ export function GameHUD() {
           <SkipBack className="w-3.5 h-3.5" />
         </button>
         <span className="max-w-[130px] truncate font-medium text-emerald-200">
-          {soundEnabled ? '♫ ' : '❚❚ '}
+          {isMusicPlaying ? '♫ ' : '▶ '}
           {activeSong.title}
         </span>
         <button
