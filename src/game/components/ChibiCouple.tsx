@@ -302,11 +302,11 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
       groupRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.25) * 0.25;
     } else if (mode === 'campfire') {
       groupRef.current.position.set(
-        WORLD_POSITIONS.campfire.x - 1.55,
-        0.52,
-        WORLD_POSITIONS.campfire.z + 1.15
+        WORLD_POSITIONS.sofa.x,
+        0.74,
+        WORLD_POSITIONS.sofa.z
       );
-      groupRef.current.rotation.y = Math.PI * 0.72;
+      groupRef.current.rotation.y = Math.PI * 0.75;
     } else {
       groupRef.current.position.set(px, 0.42, pz);
       groupRef.current.rotation.y = store.playerYaw;
@@ -344,6 +344,19 @@ export function ChibiCouple({ boatPosRef, balloonYRef }: ChibiCoupleProps) {
         showHeartBadge
         speech={speechSpeaker === 'girl' ? speechBubble : null}
       />
+
+      {/* Tiny glowing heart between their joined hands when holding hands on the sofa / walking */}
+      {(holdingHands || mode === 'campfire') && mode !== 'balloon' && (
+        <mesh position={[0, mode === 'campfire' ? 0.56 : 0.68, mode === 'campfire' ? 0.14 : 0.06]}>
+          <octahedronGeometry args={[0.075, 0]} />
+          <meshStandardMaterial
+            color="#ffd6e7"
+            emissive="#ff4d88"
+            emissiveIntensity={2.6}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
 
       {/* Glowing sparkler held between Rahul & Muskan */}
       {sparklerActive && mode === 'walk' && (

@@ -241,15 +241,63 @@ export function InteractiveRides({ boatPosRef, balloonYRef }: InteractiveRidesPr
           color="#ff9933"
         />
 
-        {/* Two wooden log benches */}
-        <mesh position={[-1.55, 0.25, 1.15]} rotation={[0, 0.65, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.28, 0.28, 1.9, 8]} />
-          <meshStandardMaterial color="#7d4f2a" roughness={0.9} flatShading />
-        </mesh>
-        <mesh position={[1.55, 0.25, -1.15]} rotation={[0, 0.65, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.28, 0.28, 1.9, 8]} />
-          <meshStandardMaterial color="#7d4f2a" roughness={0.9} flatShading />
-        </mesh>
+        {/* ONE big cozy white sofa facing the warm campfire */}
+        <group
+          position={[WORLD_POSITIONS.sofa.x - WORLD_POSITIONS.campfire.x, 0, WORLD_POSITIONS.sofa.z - WORLD_POSITIONS.campfire.z]}
+          rotation={[0, Math.PI * 0.75, 0]}
+          name="white-campfire-sofa"
+        >
+          {/* Wooden feet */}
+          {[
+            [-1.35, 0.08, 0.45],
+            [1.35, 0.08, 0.45],
+            [-1.35, 0.08, -0.45],
+            [1.35, 0.08, -0.45],
+          ].map(([x, y, z], i) => (
+            <mesh key={i} position={[x, y, z]}>
+              <cylinderGeometry args={[0.06, 0.05, 0.16, 8]} />
+              <meshStandardMaterial color="#8d5524" roughness={0.8} />
+            </mesh>
+          ))}
+
+          {/* Base frame */}
+          <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
+            <boxGeometry args={[3.1, 0.32, 1.2]} />
+            <meshStandardMaterial color="#f5f3ef" roughness={0.78} />
+          </mesh>
+
+          {/* Two plush seat cushions */}
+          {[-0.68, 0.68].map((x, i) => (
+            <mesh key={i} position={[x, 0.52, 0.06]} castShadow receiveShadow>
+              <boxGeometry args={[1.32, 0.22, 1.02]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.85} />
+            </mesh>
+          ))}
+
+          {/* High cushioned backrest */}
+          <mesh position={[0, 0.96, -0.46]} castShadow receiveShadow>
+            <boxGeometry args={[3.1, 0.86, 0.28]} />
+            <meshStandardMaterial color="#faf8f5" roughness={0.86} />
+          </mesh>
+
+          {/* Curved plush armrests */}
+          {[-1.46, 1.46].map((x, i) => (
+            <mesh key={i} position={[x, 0.66, 0.02]} castShadow receiveShadow>
+              <boxGeometry args={[0.28, 0.62, 1.18]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.82} />
+            </mesh>
+          ))}
+
+          {/* Cute throw pillows (pink & warm gold) */}
+          <mesh position={[-1.08, 0.78, -0.22]} rotation={[0.18, 0.35, -0.18]} castShadow>
+            <boxGeometry args={[0.42, 0.38, 0.16]} />
+            <meshStandardMaterial color="#f9a8d4" roughness={0.9} />
+          </mesh>
+          <mesh position={[1.08, 0.78, -0.22]} rotation={[0.18, -0.35, 0.18]} castShadow>
+            <boxGeometry args={[0.42, 0.38, 0.16]} />
+            <meshStandardMaterial color="#fde68a" roughness={0.9} />
+          </mesh>
+        </group>
       </group>
     </group>
   );

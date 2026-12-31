@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('renders playable Rahul & Muskan (Bubu) 2027 3D island game without errors', async ({
+test('renders updated Rahul & Muskan (Bubu) game with countdown, no map/quests, and white sofa', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -9,19 +9,20 @@ test('renders playable Rahul & Muskan (Bubu) 2027 3D island game without errors'
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
 
-  // Verify character names & Bubu nickname are rendered
+  // Verify character names & countdown badge exist
   await expect(page.getByText('Rahul').first()).toBeVisible();
   await expect(page.getByText(/Muskan \(Bubu\)/i).first()).toBeVisible();
+  await expect(page.getByLabel('New Year countdown')).toBeVisible();
 
-  // Verify quests & mini-map exist
-  await expect(page.getByText('Look at photos')).toBeVisible();
-  await expect(page.getByLabel('Island mini-map')).toBeVisible();
+  // Verify mini-map and activity/quest tracker are removed
+  await expect(page.getByLabel('Island mini-map')).toHaveCount(0);
+  await expect(page.getByText('Look at photos')).toHaveCount(0);
 
-  // Open customizer and test Fairy Boat ride trigger
+  // Open customizer and click White Sofa campfire view
   await page.getByRole('button', { name: /Customize/i }).click();
-  await expect(page.getByText('Rahul & Muskan (Bubu)')).toBeVisible();
-  await page.getByLabel('Game customizer').getByRole('button', { name: /Fairy Boat/i }).click();
-  await expect(page.getByRole('button', { name: /Return to Shore/i })).toBeVisible();
+  await expect(page.getByText(/Songs on Repeat/i)).toBeVisible();
+  await page.getByLabel('Game customizer').getByRole('button', { name: /White Sofa/i }).click();
+  await expect(page.getByRole('button', { name: /Stand Up/i })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

@@ -8,12 +8,38 @@ import {
 } from './types';
 import { WORLD_POSITIONS } from './worldLayout';
 
+export const DEFAULT_SONGS = [
+  { id: 'song-1', title: 'Tuta Jo Kabhi Tara', src: '/audio/song-1.m4a' },
+  { id: 'song-2', title: 'Kaagaz Ke Phool (Tere Liye)', src: '/audio/song-2.m4a' },
+  { id: 'song-3', title: 'Tu Agar Meri (Gehra Hua)', src: '/audio/song-3.m4a' },
+] as const;
+
+export const DEFAULT_TARGET_DATE = '2027-01-01T00:00';
+
+const DEFAULT_MEMORIES: UploadedMemory[] = [
+  { id: 'mem-1', url: '/memories/mem-1.jpg', caption: 'Rahul ✨' },
+  { id: 'mem-2', url: '/memories/mem-2.jpg', caption: 'My Cute Bubu 💕' },
+  { id: 'mem-3', url: '/memories/mem-3.jpg', caption: 'Silly Bubu 🐶' },
+  { id: 'mem-4', url: '/memories/mem-4.jpg', caption: 'Rahul & Muskan <3' },
+  { id: 'mem-5', url: '/memories/mem-5.jpg', caption: 'Late Night Vibes' },
+  { id: 'mem-6', url: '/memories/mem-6.jpg', caption: 'Rider Rahul 🏍️' },
+  { id: 'mem-7', url: '/memories/mem-7.jpg', caption: 'Flowers For Bubu 🌸' },
+  { id: 'mem-8', url: '/memories/mem-8.jpg', caption: 'Lakeside Muskan 🌊' },
+  { id: 'mem-9', url: '/memories/mem-9.jpg', caption: 'Golden Memories' },
+];
+
 interface PlayableGameState {
-  // Character personalization (exact user request)
+  // Character personalization
   boyName: string;
   girlName: string;
   girlNickname: string;
   showNicknamePrimary: boolean;
+
+  // Date & New Year countdown (default: 2026 counting down to 12:00 AM, 1 Jan 2027)
+  currentYearLabel: string;
+  targetYearLabel: string;
+  countdownTarget: string;
+  isNewYearArrived: boolean;
 
   // Player state
   playerPos: [number, number];
@@ -26,9 +52,6 @@ interface PlayableGameState {
 
   // Interactive world state
   nearbyZone: ZoneId | null;
-  visitedMemories: ZoneId[];
-  triedRides: ZoneId[];
-  playActions: string[];
 
   // Social & celebration state
   speechBubble: string | null;
@@ -36,16 +59,19 @@ interface PlayableGameState {
   messageIndex: number;
   heartBurstId: number;
   fireworkId: number;
-  showSky2027: boolean;
   sparklerActive: boolean;
+
+  // Audio playlist state
+  soundEnabled: boolean;
+  currentSongIndex: number;
 
   // Camera & UI
   customizerOpen: boolean;
-  soundEnabled: boolean;
   cameraZoom: number;
+  cameraResetId: number;
   snapshotRequestId: number;
 
-  // User-uploaded photos for the 3D memory globe & polaroids
+  // Real couple photos
   memories: UploadedMemory[];
 
   // Actions
@@ -53,6 +79,12 @@ interface PlayableGameState {
   setGirlName: (name: string) => void;
   setGirlNickname: (nick: string) => void;
   setShowNicknamePrimary: (show: boolean) => void;
+
+  setCurrentYearLabel: (year: string) => void;
+  setTargetYearLabel: (year: string) => void;
+  setCountdownTarget: (isoLocal: string) => void;
+  setNewYearArrived: (arrived: boolean) => void;
+  resetDateToNewYear: () => void;
 
   setPlayerTransform: (x: number, z: number, yaw: number, moving: boolean) => void;
   teleportTo: (x: number, z: number, yaw?: number) => void;
@@ -69,27 +101,34 @@ interface PlayableGameState {
   clearSpeechBubble: () => void;
   triggerHeartBurst: () => void;
   triggerFirework: () => void;
-  toggleSky2027: () => void;
   toggleSparkler: () => void;
+
+  setSoundEnabled: (enabled: boolean) => void;
+  toggleSound: () => void;
+  nextSong: () => void;
+  prevSong: () => void;
+  setSongIndex: (idx: number) => void;
 
   setCustomizerOpen: (open: boolean) => void;
   toggleCustomizer: () => void;
-  toggleSound: () => void;
   adjustCameraZoom: (delta: number) => void;
+  resetCameraView: () => void;
   requestSnapshot: () => void;
 
   addMemoryPhoto: (url: string, caption?: string) => void;
   removeMemoryPhoto: (id: string) => void;
 }
 
-const addUnique = <T extends string>(arr: T[], item: T): T[] =>
-  arr.includes(item) ? arr : [...arr, item];
-
 export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   boyName: 'Rahul',
   girlName: 'Muskan',
   girlNickname: 'Bubu',
   showNicknamePrimary: true,
+
+  currentYearLabel: '2026',
+  targetYearLabel: '2027',
+  countdownTarget: DEFAULT_TARGET_DATE,
+  isNewYearArrived: false,
 
   playerPos: [0, 10.6],
   playerYaw: Math.PI,
@@ -100,29 +139,49 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   joystick: { x: 0, y: 0 },
 
   nearbyZone: null,
-  visitedMemories: [],
-  triedRides: [],
-  playActions: [],
 
   speechBubble: 'I love you Bubu ❤️',
   speechSpeaker: 'boy',
   messageIndex: 0,
   heartBurstId: 1,
   fireworkId: 0,
-  showSky2027: true,
   sparklerActive: true,
 
+  soundEnabled: true,
+  currentSongIndex: 0,
+
   customizerOpen: false,
-  soundEnabled: false,
   cameraZoom: 1,
+  cameraResetId: 0,
   snapshotRequestId: 0,
 
-  memories: [],
+  memories: DEFAULT_MEMORIES,
 
   setBoyName: (boyName) => set({ boyName }),
   setGirlName: (girlName) => set({ girlName }),
   setGirlNickname: (girlNickname) => set({ girlNickname }),
   setShowNicknamePrimary: (showNicknamePrimary) => set({ showNicknamePrimary }),
+
+  setCurrentYearLabel: (currentYearLabel) => set({ currentYearLabel }),
+  setTargetYearLabel: (targetYearLabel) => set({ targetYearLabel }),
+  setCountdownTarget: (countdownTarget) => set({ countdownTarget, isNewYearArrived: false }),
+  setNewYearArrived: (isNewYearArrived) =>
+    set((s) => ({
+      isNewYearArrived,
+      fireworkId: isNewYearArrived && !s.isNewYearArrived ? s.fireworkId + 1 : s.fireworkId,
+      heartBurstId: isNewYearArrived && !s.isNewYearArrived ? s.heartBurstId + 1 : s.heartBurstId,
+      speechBubble:
+        isNewYearArrived && !s.isNewYearArrived
+          ? `Happy New Year ${s.targetYearLabel}, ${s.girlNickname}! 💖`
+          : s.speechBubble,
+    })),
+  resetDateToNewYear: () =>
+    set({
+      currentYearLabel: '2026',
+      targetYearLabel: '2027',
+      countdownTarget: DEFAULT_TARGET_DATE,
+      isNewYearArrived: false,
+    }),
 
   setPlayerTransform: (x, z, yaw, isMoving) => set({ playerPos: [x, z], playerYaw: yaw, isMoving }),
   teleportTo: (x, z, yaw) =>
@@ -138,7 +197,6 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
   toggleHoldingHands: () =>
     set((s) => ({
       holdingHands: !s.holdingHands,
-      playActions: addUnique(s.playActions, 'hands'),
       speechBubble: !s.holdingHands ? 'Holding your hand forever 💕' : 'Right beside you!',
       speechSpeaker: 'girl',
     })),
@@ -147,8 +205,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
       dancing: !s.dancing,
       mode: 'walk',
       heartBurstId: !s.dancing ? s.heartBurstId + 1 : s.heartBurstId,
-      playActions: addUnique(s.playActions, 'dance'),
-      speechBubble: !s.dancing ? 'Dance with me Bubu! 🎶' : null,
+      speechBubble: !s.dancing ? `Dance with me ${s.girlNickname}! 🎶` : null,
       speechSpeaker: 'boy',
     })),
 
@@ -156,18 +213,14 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     const s = get();
     if (zone === 'arch') {
       set({
-        visitedMemories: addUnique(s.visitedMemories, 'arch'),
-        playActions: addUnique(s.playActions, 'arch'),
-        speechBubble: `Welcome to 2027, ${s.girlNickname}! 🎉`,
+        speechBubble: `Counting down to ${s.targetYearLabel}, ${s.girlNickname}! 🎉`,
         speechSpeaker: 'boy',
         heartBurstId: s.heartBurstId + 1,
         fireworkId: s.fireworkId + 1,
       });
     } else if (zone === 'photoBooth') {
       set({
-        visitedMemories: addUnique(s.visitedMemories, 'photoBooth'),
-        playActions: addUnique(s.playActions, 'photo'),
-        speechBubble: 'Smile Bubu! Best memory ever 📸',
+        speechBubble: `Smile ${s.girlNickname}! Best memory ever 📸`,
         speechSpeaker: 'girl',
         heartBurstId: s.heartBurstId + 1,
         snapshotRequestId: s.snapshotRequestId + 1,
@@ -175,10 +228,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (zone === 'clockTower') {
       set({
         mode: 'celebrate',
-        showSky2027: true,
-        visitedMemories: addUnique(s.visitedMemories, 'clockTower'),
-        playActions: addUnique(s.playActions, 'celebrate'),
-        speechBubble: `Happy New Year 2027, ${s.girlName} (${s.girlNickname})! 💖`,
+        speechBubble: `Happy New Year ${s.targetYearLabel}, ${s.girlName} (${s.girlNickname})! 💖`,
         speechSpeaker: 'boy',
         heartBurstId: s.heartBurstId + 1,
         fireworkId: s.fireworkId + 1,
@@ -186,8 +236,6 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (zone === 'balloon') {
       set({
         mode: 'balloon',
-        triedRides: addUnique(s.triedRides, 'balloon'),
-        playActions: addUnique(s.playActions, 'balloon'),
         speechBubble: 'Look how tiny the island is! 🎈',
         speechSpeaker: 'girl',
         heartBurstId: s.heartBurstId + 1,
@@ -195,17 +243,15 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (zone === 'boat') {
       set({
         mode: 'boat',
-        triedRides: addUnique(s.triedRides, 'boat'),
-        playActions: addUnique(s.playActions, 'boat'),
-        speechBubble: 'Moonlit boat ride with my Bubu 🌙',
+        speechBubble: `Moonlit boat ride with my ${s.girlNickname} 🌙`,
         speechSpeaker: 'boy',
         heartBurstId: s.heartBurstId + 1,
       });
     } else if (zone === 'campfire') {
       set({
         mode: 'campfire',
-        playActions: addUnique(s.playActions, 'campfire'),
-        speechBubble: 'Warmest night with you ❤️🔥',
+        holdingHands: true,
+        speechBubble: 'Warmest night holding your hand ❤️🔥',
         speechSpeaker: 'girl',
         heartBurstId: s.heartBurstId + 1,
       });
@@ -229,7 +275,7 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     } else if (s.mode === 'campfire') {
       set({
         mode: 'walk',
-        playerPos: [WORLD_POSITIONS.campfire.x - 2.1, WORLD_POSITIONS.campfire.z + 1.2],
+        playerPos: [WORLD_POSITIONS.sofa.x - 2.2, WORLD_POSITIONS.sofa.z + 1.4],
         playerYaw: -0.6,
       });
     } else {
@@ -244,32 +290,37 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
     const personalized = raw
       .replaceAll('Bubu', s.girlNickname || 'Bubu')
       .replaceAll('Muskan', s.girlName || 'Muskan')
-      .replaceAll('Rahul', s.boyName || 'Rahul');
+      .replaceAll('Rahul', s.boyName || 'Rahul')
+      .replaceAll('2027', s.targetYearLabel || '2027');
     set({
       messageIndex: nextIdx,
       speechBubble: personalized,
       speechSpeaker: s.speechSpeaker === 'boy' ? 'girl' : 'boy',
       heartBurstId: s.heartBurstId + 1,
-      playActions: addUnique(s.playActions, 'love'),
     });
   },
 
   clearSpeechBubble: () => set({ speechBubble: null }),
   triggerHeartBurst: () => set((s) => ({ heartBurstId: s.heartBurstId + 1 })),
   triggerFirework: () =>
-    set((s) => ({
-      fireworkId: s.fireworkId + 1,
-      heartBurstId: s.heartBurstId + 1,
-      playActions: addUnique(s.playActions, 'firework'),
-    })),
-  toggleSky2027: () => set((s) => ({ showSky2027: !s.showSky2027 })),
+    set((s) => ({ fireworkId: s.fireworkId + 1, heartBurstId: s.heartBurstId + 1 })),
   toggleSparkler: () => set((s) => ({ sparklerActive: !s.sparklerActive })),
+
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  nextSong: () =>
+    set((s) => ({ currentSongIndex: (s.currentSongIndex + 1) % DEFAULT_SONGS.length })),
+  prevSong: () =>
+    set((s) => ({
+      currentSongIndex: (s.currentSongIndex - 1 + DEFAULT_SONGS.length) % DEFAULT_SONGS.length,
+    })),
+  setSongIndex: (currentSongIndex) => set({ currentSongIndex }),
 
   setCustomizerOpen: (customizerOpen) => set({ customizerOpen }),
   toggleCustomizer: () => set((s) => ({ customizerOpen: !s.customizerOpen })),
-  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
   adjustCameraZoom: (delta) =>
-    set((s) => ({ cameraZoom: Math.min(1.85, Math.max(0.55, s.cameraZoom + delta)) })),
+    set((s) => ({ cameraZoom: Math.min(1.75, Math.max(0.55, s.cameraZoom + delta)) })),
+  resetCameraView: () => set((s) => ({ cameraResetId: s.cameraResetId + 1, cameraZoom: 1 })),
   requestSnapshot: () => set((s) => ({ snapshotRequestId: s.snapshotRequestId + 1 })),
 
   addMemoryPhoto: (url, caption = 'Rahul & Bubu ❤️') =>
@@ -279,5 +330,6 @@ export const usePlayableGameStore = create<PlayableGameState>((set, get) => ({
         { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url, caption },
       ],
     })),
-  removeMemoryPhoto: (id) => set((s) => ({ memories: s.memories.filter((m) => m.id !== id) })),
+  removeMemoryPhoto: (id) =>
+    set((s) => ({ memories: s.memories.filter((m) => m.id !== id) })),
 }));

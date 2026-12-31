@@ -7,39 +7,81 @@ import { createMemoryCardTexture } from '../memoryTextures';
 import { usePlayableGameStore } from '../usePlayableGameStore';
 import { WORLD_POSITIONS } from '../worldLayout';
 
+/** Draws a real photo center-cropped cleanly onto a white Polaroid frame texture. */
+function buildPolaroidTexture(img: HTMLImageElement, caption: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 440;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#fffdf9';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const boxX = 22;
+    const boxY = 22;
+    const boxW = 340;
+    const boxH = 340;
+    const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    let sx = 0;
+    let sy = 0;
+    let sw = img.naturalWidth;
+    let sh = img.naturalHeight;
+    if (imgAspect > 1) {
+      sw = img.naturalHeight;
+      sx = (img.naturalWidth - sw) / 2;
+    } else {
+      sh = img.naturalWidth;
+      sy = (img.naturalHeight - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, boxX, boxY, boxW, boxH);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = 'italic 22px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(caption, canvas.width / 2, 404);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function PolaroidFrame({
   index,
   photoUrl,
+  caption,
   orbitRadius,
   baseY,
   angleOffset,
 }: {
   index: number;
   photoUrl?: string;
+  caption: string;
   orbitRadius: number;
   baseY: number;
   angleOffset: number;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const [uploadedTex, setUploadedTex] = useState<THREE.Texture | null>(null);
+  const [polaroidTex, setPolaroidTex] = useState<THREE.CanvasTexture | null>(null);
   const fallbackTex = useMemo(() => createMemoryCardTexture(index), [index]);
 
   useEffect(() => {
     if (!photoUrl) return;
-    const loader = new THREE.TextureLoader();
-    let active = true;
-    loader.load(photoUrl, (tex) => {
-      if (!active) {
-        tex.dispose();
-        return;
-      }
-      tex.colorSpace = THREE.SRGBColorSpace;
-      setUploadedTex(tex);
-    });
-    return () => {
-      active = false;
+    let cancelled = false;
+    let created: THREE.CanvasTexture | null = null;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (cancelled) return;
+      created = buildPolaroidTexture(img, caption);
+      setPolaroidTex(created);
     };
-  }, [photoUrl]);
+    img.src = photoUrl;
+    return () => {
+      cancelled = true;
+      created?.dispose();
+    };
+  }, [photoUrl, caption]);
 
   useEffect(() => {
     return () => {
@@ -49,20 +91,20 @@ function PolaroidFrame({
 
   useFrame((state) => {
     if (!meshRef.current) return;
-    const t = state.clock.elapsedTime * 0.22 + angleOffset;
+    const t = state.clock.elapsedTime * 0.19 + angleOffset;
     meshRef.current.position.set(
       WORLD_POSITIONS.clockTower.x + Math.cos(t) * orbitRadius,
-      baseY + Math.sin(state.clock.elapsedTime * 1.1 + index) * 0.35,
-      WORLD_POSITIONS.clockTower.z + Math.sin(t) * orbitRadius * 0.65
+      baseY + Math.sin(state.clock.elapsedTime * 0.95 + index) * 0.3,
+      WORLD_POSITIONS.clockTower.z + Math.sin(t) * orbitRadius * 0.7
     );
     meshRef.current.lookAt(state.camera.position);
   });
 
   return (
     <mesh ref={meshRef}>
-      <planeGeometry args={[1.45, 1.45]} />
+      <planeGeometry args={[1.65, 1.9]} />
       <meshBasicMaterial
-        map={photoUrl && uploadedTex ? uploadedTex : fallbackTex}
+        map={photoUrl && polaroidTex ? polaroidTex : fallbackTex}
         side={THREE.DoubleSide}
       />
     </mesh>
@@ -88,13 +130,12 @@ function FloatingHearts() {
   const hearts = useMemo(() => {
     const rng = createSeededRandom(321);
     return Array.from({ length: 16 }, () => ({
-      active: true,
       x: (rng() - 0.5) * 6,
       y: 1.5 + rng() * 6,
       z: (rng() - 0.5) * 6,
       speed: 0.65 + rng() * 0.9,
       phase: rng() * Math.PI * 2,
-      scale: 0.55 + rng() * 0.55,
+      scale: 0.48 + rng() * 0.48,
     }));
   }, []);
 
@@ -108,7 +149,7 @@ function FloatingHearts() {
     const store = usePlayableGameStore.getState();
     const [px, pz] =
       mode === 'campfire'
-        ? [WORLD_POSITIONS.campfire.x - 1.5, WORLD_POSITIONS.campfire.z + 1.0]
+        ? [WORLD_POSITIONS.sofa.x, WORLD_POSITIONS.sofa.z]
         : mode === 'balloon'
           ? [WORLD_POSITIONS.balloon.x, WORLD_POSITIONS.balloon.z]
           : store.playerPos;
@@ -131,7 +172,11 @@ function FloatingHearts() {
         h.x = px + Math.sin(state.clock.elapsedTime + i) * 1.6;
         h.z = pz + Math.cos(state.clock.elapsedTime + i) * 1.6;
       }
-      mesh.position.set(h.x + Math.sin(state.clock.elapsedTime * 1.4 + h.phase) * 0.25, h.y, h.z);
+      mesh.position.set(
+        h.x + Math.sin(state.clock.elapsedTime * 1.4 + h.phase) * 0.25,
+        h.y,
+        h.z
+      );
       mesh.rotation.y = state.clock.elapsedTime * 0.9 + h.phase;
       const sc = h.scale * (0.85 + Math.sin(state.clock.elapsedTime * 3 + h.phase) * 0.15);
       mesh.scale.set(sc, sc, sc);
@@ -174,7 +219,6 @@ function HeartFireworks() {
     const dirs = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const t = (i / count) * Math.PI * 2;
-      // Classic parametric heart outline
       const hx = 16 * Math.pow(Math.sin(t), 3);
       const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
       dirs[i * 3] = hx * 0.16;
@@ -235,47 +279,39 @@ function HeartFireworks() {
 }
 
 export function RomanticEffects() {
-  const showSky2027 = usePlayableGameStore((s) => s.showSky2027);
+  const currentYearLabel = usePlayableGameStore((s) => s.currentYearLabel);
+  const targetYearLabel = usePlayableGameStore((s) => s.targetYearLabel);
+  const isNewYearArrived = usePlayableGameStore((s) => s.isNewYearArrived);
   const memories = usePlayableGameStore((s) => s.memories);
 
-  const slots = useMemo(
-    () =>
-      Array.from({ length: 8 }, (_, i) => ({
-        index: i,
-        angleOffset: (i / 8) * Math.PI * 2,
-        orbitRadius: i % 2 === 0 ? 5.6 : 4.2,
-        baseY: 5.8 + (i % 3) * 1.45,
-      })),
-    []
-  );
+  const skyYear = isNewYearArrived ? targetYearLabel : currentYearLabel;
 
   return (
     <group name="romantic-effects">
-      {showSky2027 && (
-        <group position={[WORLD_POSITIONS.clockTower.x, 10.6, WORLD_POSITIONS.clockTower.z]}>
-          <Text
-            fontSize={2.4}
-            color="#fffbe6"
-            outlineWidth={0.09}
-            outlineColor="#ff9ebb"
-            anchorX="center"
-            anchorY="middle"
-            letterSpacing={0.14}
-          >
-            2027
-          </Text>
-        </group>
-      )}
+      <group position={[WORLD_POSITIONS.clockTower.x, 10.7, WORLD_POSITIONS.clockTower.z]}>
+        <Text
+          fontSize={2.45}
+          color={isNewYearArrived ? '#fffbe6' : '#fef3c7'}
+          outlineWidth={0.09}
+          outlineColor={isNewYearArrived ? '#ff6b9d' : '#f59e0b'}
+          anchorX="center"
+          anchorY="middle"
+          letterSpacing={0.14}
+        >
+          {skyYear}
+        </Text>
+      </group>
 
-      {/* Orbiting 3D Polaroid Memories around the Clock Tower */}
-      {slots.map((slot) => (
+      {/* Orbiting 3D Polaroid Memories using the real couple photos */}
+      {memories.map((mem, idx) => (
         <PolaroidFrame
-          key={slot.index}
-          index={slot.index}
-          photoUrl={memories[slot.index % Math.max(1, memories.length)]?.url}
-          orbitRadius={slot.orbitRadius}
-          baseY={slot.baseY}
-          angleOffset={slot.angleOffset}
+          key={mem.id}
+          index={idx}
+          photoUrl={mem.url}
+          caption={mem.caption}
+          orbitRadius={idx % 2 === 0 ? 6.2 : 4.7}
+          baseY={5.6 + (idx % 3) * 1.45}
+          angleOffset={(idx / Math.max(1, memories.length)) * Math.PI * 2}
         />
       ))}
 

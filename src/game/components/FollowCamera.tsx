@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePlayableGameStore } from '../usePlayableGameStore';
-import { WORLD_POSITIONS } from '../worldLayout';
+import { cameraBasis, WORLD_POSITIONS } from '../worldLayout';
 
 interface FollowCameraProps {
   boatPosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
@@ -12,10 +12,37 @@ interface FollowCameraProps {
 export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
   const { camera, gl } = useThree();
   const orbitYawRef = useRef(0);
-  const orbitPitchRef = useRef(0.32);
+  const orbitPitchRef = useRef(0.28);
+  const targetYawRef = useRef(0);
+  const targetPitchRef = useRef(0.28);
   const draggingRef = useRef(false);
   const lastPtrRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const lookTargetRef = useRef(new THREE.Vector3(0, 2, 0));
+  const lookTargetRef = useRef(new THREE.Vector3(0, 2.2, 4));
+  const cameraResetId = usePlayableGameStore((s) => s.cameraResetId);
+  const mode = usePlayableGameStore((s) => s.mode);
+  const lastResetRef = useRef(cameraResetId);
+
+  useEffect(() => {
+    if (cameraResetId !== lastResetRef.current) {
+      lastResetRef.current = cameraResetId;
+      targetYawRef.current = 0;
+      targetPitchRef.current = 0.28;
+    }
+  }, [cameraResetId]);
+
+  useEffect(() => {
+    // Gently recenter view when entering a scenic ride/sofa mode
+    if (mode === 'campfire') {
+      targetYawRef.current = 0;
+      targetPitchRef.current = 0.16;
+    } else if (mode === 'celebrate') {
+      targetYawRef.current = 0;
+      targetPitchRef.current = 0.12;
+    } else if (mode === 'walk') {
+      targetYawRef.current = 0;
+      targetPitchRef.current = 0.2;
+    }
+  }, [mode]);
 
   useEffect(() => {
     const dom = gl.domElement;
@@ -30,24 +57,29 @@ export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
       const dx = e.clientX - lastPtrRef.current.x;
       const dy = e.clientY - lastPtrRef.current.y;
       lastPtrRef.current = { x: e.clientX, y: e.clientY };
-      orbitYawRef.current -= dx * 0.0065;
-      orbitPitchRef.current = Math.max(0.08, Math.min(0.95, orbitPitchRef.current + dy * 0.005));
+      targetYawRef.current -= dx * 0.0062;
+      targetPitchRef.current = Math.max(
+        0.08,
+        Math.min(0.88, targetPitchRef.current + dy * 0.0048)
+      );
     };
     const onUp = () => {
       draggingRef.current = false;
     };
     const onWheel = (e: WheelEvent) => {
-      usePlayableGameStore.getState().adjustCameraZoom(e.deltaY * 0.0007);
+      usePlayableGameStore.getState().adjustCameraZoom(e.deltaY * 0.00065);
     };
 
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     dom.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       dom.removeEventListener('wheel', onWheel);
     };
   }, [gl]);
@@ -55,54 +87,75 @@ export function FollowCamera({ boatPosRef, balloonYRef }: FollowCameraProps) {
   useFrame((_, delta) => {
     const s = usePlayableGameStore.getState();
     const dt = Math.min(delta, 0.05);
+
+    // Smoothly damp manual orbit angles for buttery feel
+    orbitYawRef.current = THREE.MathUtils.lerp(orbitYawRef.current, targetYawRef.current, dt * 8);
+    orbitPitchRef.current = THREE.MathUtils.lerp(
+      orbitPitchRef.current,
+      targetPitchRef.current,
+      dt * 8
+    );
+
+    const yaw = orbitYawRef.current;
+    const pitch = orbitPitchRef.current;
+    cameraBasis.yaw = yaw;
+
     const desiredTarget = new THREE.Vector3();
     const desiredPos = new THREE.Vector3();
 
     if (s.mode === 'boat') {
-      const { x, z, yaw } = boatPosRef.current;
+      const { x, z, yaw: boatYaw } = boatPosRef.current;
       desiredTarget.set(x, 1.35, z);
-      const dist = 6.2 * s.cameraZoom;
-      const a = yaw + orbitYawRef.current;
-      desiredPos.set(
-        x + Math.sin(a) * dist,
-        2.75 + orbitPitchRef.current * 4,
-        z + Math.cos(a) * dist
-      );
+      const dist = 6.8 * s.cameraZoom;
+      const a = boatYaw + yaw;
+      desiredPos.set(x + Math.sin(a) * dist, 2.5 + pitch * 4.5, z + Math.cos(a) * dist);
     } else if (s.mode === 'balloon') {
       const by = balloonYRef.current;
-      desiredTarget.set(WORLD_POSITIONS.balloon.x, by + 1.5, WORLD_POSITIONS.balloon.z);
-      const dist = 12 * s.cameraZoom;
+      desiredTarget.set(WORLD_POSITIONS.balloon.x, by + 1.8, WORLD_POSITIONS.balloon.z);
+      const dist = 12.5 * s.cameraZoom;
       desiredPos.set(
-        WORLD_POSITIONS.balloon.x + Math.sin(orbitYawRef.current) * dist,
-        by + 4.5 + orbitPitchRef.current * 5,
-        WORLD_POSITIONS.balloon.z + Math.cos(orbitYawRef.current) * dist
+        WORLD_POSITIONS.balloon.x + Math.sin(yaw) * dist,
+        by + 4.2 + pitch * 5.2,
+        WORLD_POSITIONS.balloon.z + Math.cos(yaw) * dist
       );
     } else if (s.mode === 'campfire') {
-      desiredTarget.set(WORLD_POSITIONS.campfire.x - 0.3, 1.15, WORLD_POSITIONS.campfire.z + 0.1);
-      const dist = 8.4 * s.cameraZoom;
+      // Front-3/4 cinematic view looking from past the campfire right at BOTH smiling faces holding hands on the BIG white sofa!
+      const sx = WORLD_POSITIONS.sofa.x;
+      const sz = WORLD_POSITIONS.sofa.z;
+      const fx = WORLD_POSITIONS.campfire.x;
+      const fz = WORLD_POSITIONS.campfire.z;
+      desiredTarget.set((sx * 0.7 + fx * 0.3), 1.35, (sz * 0.7 + fz * 0.3));
+      const dist = 5.6 * s.cameraZoom;
+      const frontAngle = Math.PI * 0.75 + 0.18 + yaw;
       desiredPos.set(
-        WORLD_POSITIONS.campfire.x - 5.2 * Math.cos(orbitYawRef.current) * (dist / 8.4),
-        3.2 + orbitPitchRef.current * 2.2,
-        WORLD_POSITIONS.campfire.z + 5.8 * Math.sin(orbitYawRef.current + 1.0) * (dist / 8.4)
+        desiredTarget.x + Math.sin(frontAngle) * dist,
+        1.85 + pitch * 3.4,
+        desiredTarget.z + Math.cos(frontAngle) * dist
       );
     } else if (s.mode === 'celebrate') {
-      desiredTarget.set(WORLD_POSITIONS.clockTower.x, 6.2, WORLD_POSITIONS.clockTower.z);
-      desiredPos.set(0, 4.2, 13.5 * s.cameraZoom);
+      desiredTarget.set(WORLD_POSITIONS.clockTower.x, 7.6, WORLD_POSITIONS.clockTower.z);
+      const dist = 20.5 * s.cameraZoom;
+      desiredPos.set(
+        Math.sin(yaw) * dist,
+        5.2 + pitch * 4.5,
+        WORLD_POSITIONS.clockTower.z + Math.cos(yaw) * dist
+      );
     } else {
       const [px, pz] = s.playerPos;
-      desiredTarget.set(px, 1.65, pz);
-      const dist = 8.4 * s.cameraZoom;
-      const pitch = orbitPitchRef.current;
-      const yaw = orbitYawRef.current;
+      desiredTarget.set(px, 3.1, pz - 3.0);
+      const dist = 13.8 * s.cameraZoom;
       desiredPos.set(
         px + Math.sin(yaw) * Math.cos(pitch) * dist,
-        1.8 + Math.sin(pitch) * dist,
+        2.0 + Math.sin(pitch) * dist,
         pz + Math.cos(yaw) * Math.cos(pitch) * dist
       );
     }
 
-    camera.position.lerp(desiredPos, Math.min(1, dt * 4.2));
-    lookTargetRef.current.lerp(desiredTarget, Math.min(1, dt * 5.2));
+    // Clamp above ocean surface so camera never clips underwater
+    desiredPos.y = Math.max(1.25, desiredPos.y);
+
+    camera.position.lerp(desiredPos, Math.min(1, dt * 5.2));
+    lookTargetRef.current.lerp(desiredTarget, Math.min(1, dt * 6.0));
     camera.lookAt(lookTargetRef.current);
   });
 

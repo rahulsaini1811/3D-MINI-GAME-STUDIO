@@ -6,6 +6,7 @@ import { createSeededRandom } from '@/utils/device';
 interface NightSkyProps {
   starCount?: number;
   moonPosition?: [number, number, number];
+  moonRadius?: number;
   topColor?: string;
   horizonColor?: string;
 }
@@ -39,6 +40,7 @@ const skyFragmentShader = /* glsl */ `
 export function NightSky({
   starCount = 1800,
   moonPosition = [18, 17, -42],
+  moonRadius = 3.4,
   topColor = '#020512',
   horizonColor = '#1c2954',
 }: NightSkyProps) {
@@ -119,21 +121,32 @@ export function NightSky({
 
       <group position={moonPosition} name="moon-group">
         <mesh>
-          <sphereGeometry args={[3.4, 32, 32]} />
+          <sphereGeometry args={[moonRadius, 40, 40]} />
           <meshStandardMaterial
-            color="#fff7e6"
-            emissive="#ffe8b0"
-            emissiveIntensity={1.65}
-            roughness={0.6}
+            color="#fff9eb"
+            emissive="#ffeab8"
+            emissiveIntensity={1.55}
+            roughness={0.75}
             toneMapped={false}
           />
         </mesh>
         <mesh>
-          <sphereGeometry args={[5.8, 24, 24]} />
+          <sphereGeometry args={[moonRadius * 1.48, 32, 32]} />
           <meshBasicMaterial
-            color="#ffdca8"
+            color="#ffe4b5"
             transparent
-            opacity={0.14}
+            opacity={0.18}
+            side={THREE.BackSide}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+        <mesh>
+          <sphereGeometry args={[moonRadius * 2.1, 24, 24]} />
+          <meshBasicMaterial
+            color="#b7d3ff"
+            transparent
+            opacity={0.07}
             side={THREE.BackSide}
             depthWrite={false}
             blending={THREE.AdditiveBlending}

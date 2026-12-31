@@ -115,6 +115,9 @@ function Cottage({
 
 function BalloonArch() {
   const interactWithZone = usePlayableGameStore((s) => s.interactWithZone);
+  const currentYearLabel = usePlayableGameStore((s) => s.currentYearLabel);
+  const targetYearLabel = usePlayableGameStore((s) => s.targetYearLabel);
+  const isNewYearArrived = usePlayableGameStore((s) => s.isNewYearArrived);
   const colors = ['#f43f5e', '#fbbf24', '#22d3ee', '#a855f7', '#4ade80', '#fff7ed'];
 
   const balloons = useMemo(() => {
@@ -169,7 +172,7 @@ function BalloonArch() {
         anchorX="center"
         anchorY="middle"
       >
-        2026 → 2027
+        {isNewYearArrived ? targetYearLabel : `${currentYearLabel} → ${targetYearLabel}`}
       </Text>
     </group>
   );
@@ -177,6 +180,7 @@ function BalloonArch() {
 
 function PhotoBooth() {
   const interactWithZone = usePlayableGameStore((s) => s.interactWithZone);
+  const targetYearLabel = usePlayableGameStore((s) => s.targetYearLabel);
   return (
     <group
       position={[WORLD_POSITIONS.photoBooth.x, 0.4, WORLD_POSITIONS.photoBooth.z]}
@@ -198,7 +202,7 @@ function PhotoBooth() {
         <meshStandardMaterial color="#be3c6f" roughness={0.8} />
       </mesh>
       <Text position={[0, 2.45, -0.62]} fontSize={0.48} color="#fff7ed" anchorX="center">
-        2027
+        {targetYearLabel}
       </Text>
       {/* Cute side balloons */}
       {[

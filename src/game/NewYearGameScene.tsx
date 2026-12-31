@@ -14,7 +14,12 @@ import { InteractiveRides } from './components/InteractiveRides';
 import { IslandWorld } from './components/IslandWorld';
 import { RomanticEffects } from './components/RomanticEffects';
 import { usePlayableGameStore } from './usePlayableGameStore';
-import { clampToIsland, INTERACTABLE_ZONES, WORLD_POSITIONS } from './worldLayout';
+import {
+  cameraBasis,
+  clampToIsland,
+  INTERACTABLE_ZONES,
+  WORLD_POSITIONS,
+} from './worldLayout';
 
 interface NewYearGameSceneProps {
   settings: QualitySettings;
@@ -101,9 +106,14 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
 
     const mag = Math.hypot(ix, iy);
     if (mag > 0.08) {
-      const nx = ix / Math.max(1, mag);
-      const nz = iy / Math.max(1, mag);
-      const speed = 5.2;
+      const rawX = ix / Math.max(1, mag);
+      const rawZ = iy / Math.max(1, mag);
+      // Rotate movement input by current camera yaw so W is always "forward"
+      const cosY = Math.cos(cameraBasis.yaw);
+      const sinY = Math.sin(cameraBasis.yaw);
+      const nx = rawX * cosY + rawZ * sinY;
+      const nz = -rawX * sinY + rawZ * cosY;
+      const speed = 5.4;
       const clamped = clampToIsland(
         s.playerPos[0] + nx * speed * dt,
         s.playerPos[1] + nz * speed * dt
@@ -144,9 +154,10 @@ export function NewYearGameScene({ settings }: NewYearGameSceneProps) {
       <ambientLight intensity={0.42} color="#dbeafe" />
       <NightSky
         starCount={settings.starCount}
-        moonPosition={[10, 26, -48]}
-        topColor="#06091e"
-        horizonColor="#252c61"
+        moonPosition={[12, 22, -52]}
+        moonRadius={8.2}
+        topColor="#05081a"
+        horizonColor="#232c61"
       />
 
       <Ocean

@@ -3,6 +3,9 @@ import type { InteractableZone } from './types';
 export const ISLAND_RADIUS = 16.5;
 export const WALK_RADIUS = 14.2;
 
+/** Shared mutable camera yaw so WASD/Joystick always move relative to camera without React re-renders. */
+export const cameraBasis = { yaw: 0 };
+
 export const WORLD_POSITIONS = {
   arch: { x: 0, z: 8.6 },
   clockTower: { x: 0, z: -2.2 },
@@ -11,7 +14,8 @@ export const WORLD_POSITIONS = {
   balloon: { x: -8.6, z: -3.2 },
   boatDock: { x: 12.6, z: 6.2 },
   boatRest: { x: 15.6, z: 8.6 },
-  campfire: { x: 7.4, z: 6.6 },
+  campfire: { x: 7.4, z: 6.2 },
+  sofa: { x: 6.0, z: 7.6 },
   cottageLeft: { x: -7.8, z: -9.8 },
   cottageRight: { x: 1.8, z: -11.2 },
   cottageMarket: { x: -4.2, z: -8.6 },
@@ -70,11 +74,11 @@ export const INTERACTABLE_ZONES: InteractableZone[] = [
   },
   {
     id: 'campfire',
-    label: 'Beach Campfire',
-    actionLabel: 'Sit by Campfire',
+    label: 'Campfire Sofa',
+    actionLabel: 'Sit on Sofa by Campfire',
     x: WORLD_POSITIONS.campfire.x,
     z: WORLD_POSITIONS.campfire.z,
-    radius: 3.3,
+    radius: 3.4,
     icon: 'fire',
     color: '#ff9f1c',
   },
@@ -101,8 +105,8 @@ export const LAMP_POSITIONS: Array<[number, number]> = [
   [-5.8, -5.2],
   [5.4, -4.4],
   [-9.8, -0.4],
-  [8.8, 3.8],
-  [4.2, 8.8],
+  [9.8, 2.2],
+  [2.6, 10.6],
   [-5.4, 7.6],
 ];
 

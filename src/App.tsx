@@ -1,29 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ErrorBoundary } from '@/components/UI/ErrorBoundary';
 import { LoadingOverlay } from '@/components/UI/LoadingOverlay';
-import { useAudio } from '@/hooks/useAudio';
 import { usePerformanceTier } from '@/hooks/usePerformanceTier';
 import { GameHUD } from '@/game/components/GameHUD';
-import { usePlayableGameStore } from '@/game/usePlayableGameStore';
+import { PlaylistPlayer } from '@/game/components/PlaylistPlayer';
 import { checkWebGLSupport } from '@/utils/device';
 
 const NewYearGameScene = lazy(() => import('@/game/NewYearGameScene'));
-
-function GameAudioBridge() {
-  const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
-  const fireworkId = usePlayableGameStore((s) => s.fireworkId);
-  const { playSparkleChime } = useAudio({ enabled: soundEnabled });
-
-  useEffect(() => {
-    if (fireworkId > 0 && soundEnabled) {
-      playSparkleChime();
-    }
-  }, [fireworkId, soundEnabled, playSparkleChime]);
-
-  return null;
-}
 
 export function App() {
   const { settings } = usePerformanceTier();
@@ -38,8 +23,8 @@ export function App() {
             {contextLost ? 'WebGL Context Interrupted' : 'WebGL Not Available'}
           </h1>
           <p className="mt-2 text-xs text-slate-300">
-            Please enable hardware acceleration or use Chrome/Edge to play Rahul &amp; Muskan (Bubu)
-            2027 World.
+            Please enable hardware acceleration or use Chrome/Edge to play Rahul &amp; Muskan
+            (Bubu) 2026 → 2027 World.
           </p>
         </div>
       </div>
@@ -49,14 +34,14 @@ export function App() {
   return (
     <ErrorBoundary>
       <main className="relative w-full h-full overflow-hidden bg-[#090f28]">
-        <GameAudioBridge />
+        <PlaylistPlayer />
 
         <Suspense fallback={<LoadingOverlay />}>
           <Canvas
             className="w-full h-full"
             shadows={settings.shadows}
             dpr={settings.dpr}
-            camera={{ position: [0, 5.2, 19.2], fov: 48, near: 0.1, far: 220 }}
+            camera={{ position: [0, 5.2, 20.5], fov: 48, near: 0.1, far: 220 }}
             gl={{
               antialias: settings.antialias,
               preserveDrawingBuffer: true,

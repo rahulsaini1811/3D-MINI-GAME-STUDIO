@@ -1,21 +1,23 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera,
   Check,
-  Flame,
   Heart,
   ImagePlus,
   MessageCircleHeart,
   Music,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { usePlayableGameStore } from '../usePlayableGameStore';
-import { INTERACTABLE_ZONES, ISLAND_RADIUS, WORLD_POSITIONS } from '../worldLayout';
+import { DEFAULT_SONGS, usePlayableGameStore } from '../usePlayableGameStore';
+import { INTERACTABLE_ZONES, WORLD_POSITIONS } from '../worldLayout';
 
 function VirtualJoystick() {
   const setJoystick = usePlayableGameStore((s) => s.setJoystick);
@@ -47,7 +49,7 @@ function VirtualJoystick() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-1.5 select-none">
+    <div className="flex flex-col items-center gap-1 select-none">
       <div
         ref={baseRef}
         onPointerDown={(e) => {
@@ -66,55 +68,76 @@ function VirtualJoystick() {
           resetStick();
         }}
         onPointerCancel={resetStick}
-        className="w-24 h-24 rounded-full bg-slate-900/45 border border-white/25 backdrop-blur-md flex items-center justify-center touch-none cursor-grab active:cursor-grabbing shadow-xl"
+        className="w-22 h-22 rounded-full bg-slate-900/45 border border-white/25 backdrop-blur-md flex items-center justify-center touch-none cursor-grab active:cursor-grabbing shadow-xl"
         aria-label="Walk joystick"
       >
         <div
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
-          className="w-10 h-10 rounded-full bg-white/85 shadow-md border border-pink-200 pointer-events-none transition-transform duration-75"
+          className="w-9 h-9 rounded-full bg-white/85 shadow-md border border-pink-200 pointer-events-none transition-transform duration-75"
         />
       </div>
-      <span className="text-[10px] text-white/80 drop-shadow">WASD / Drag to walk</span>
+      <span className="text-[10px] text-white/80 drop-shadow">WASD / Drag</span>
     </div>
   );
 }
 
-function MiniMap() {
-  const playerPos = usePlayableGameStore((s) => s.playerPos);
-  const teleportTo = usePlayableGameStore((s) => s.teleportTo);
-  const size = 96;
-  const toMap = (coord: number) => (coord / (ISLAND_RADIUS + 2)) * (size / 2) + size / 2;
+function CountdownBadge() {
+  const currentYearLabel = usePlayableGameStore((s) => s.currentYearLabel);
+  const targetYearLabel = usePlayableGameStore((s) => s.targetYearLabel);
+  const countdownTarget = usePlayableGameStore((s) => s.countdownTarget);
+  const isNewYearArrived = usePlayableGameStore((s) => s.isNewYearArrived);
+  const setNewYearArrived = usePlayableGameStore((s) => s.setNewYearArrived);
+
+  const [timeLeft, setTimeLeft] = useState({ d: 0, h: 0, m: 0, s: 0 });
+
+  useEffect(() => {
+    const tick = () => {
+      const targetMs = new Date(countdownTarget).getTime();
+      const diff = targetMs - Date.now();
+      if (!Number.isFinite(targetMs)) return;
+
+      if (diff <= 0) {
+        setTimeLeft({ d: 0, h: 0, m: 0, s: 0 });
+        if (!usePlayableGameStore.getState().isNewYearArrived) {
+          setNewYearArrived(true);
+        }
+        return;
+      }
+
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setTimeLeft({ d, h, m, s });
+    };
+
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [countdownTarget, setNewYearArrived]);
+
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
     <div
-      className="relative rounded-full bg-slate-900/55 border-2 border-white/25 backdrop-blur-md shadow-xl overflow-hidden shrink-0"
-      style={{ width: size, height: size }}
-      aria-label="Island mini-map"
+      className="glass-panel rounded-full px-3.5 py-1.5 flex items-center gap-2 text-[11px] sm:text-xs text-amber-50 shadow-lg"
+      aria-label="New Year countdown"
     >
-      {/* Island silhouette */}
-      <div className="absolute inset-3 rounded-full bg-emerald-500/35 border border-amber-200/40" />
-
-      {/* Interactable dots */}
-      {INTERACTABLE_ZONES.map((z) => (
-        <button
-          key={z.id}
-          type="button"
-          title={z.label}
-          onClick={() => teleportTo(z.x, z.z + 1.2)}
-          style={{
-            left: toMap(z.x) - 5,
-            top: toMap(z.z) - 5,
-            backgroundColor: z.color,
-          }}
-          className="absolute w-2.5 h-2.5 rounded-full border border-white/80 hover:scale-125 transition-transform cursor-pointer"
-        />
-      ))}
-
-      {/* Player dot */}
-      <div
-        style={{ left: toMap(playerPos[0]) - 5, top: toMap(playerPos[1]) - 5 }}
-        className="absolute w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white pointer-events-none"
-      />
+      {isNewYearArrived ? (
+        <span className="font-semibold text-amber-200">
+          🎉 Happy New Year {targetYearLabel}!
+        </span>
+      ) : (
+        <>
+          <span className="font-bold text-amber-300">{currentYearLabel}</span>
+          <span className="text-white/50">→</span>
+          <span className="font-bold text-pink-200">{targetYearLabel}</span>
+          <span className="font-mono font-semibold tracking-wider text-white bg-white/10 px-2 py-0.5 rounded-full">
+            {timeLeft.d > 0 ? `${timeLeft.d}d ` : ''}
+            {pad(timeLeft.h)}:{pad(timeLeft.m)}:{pad(timeLeft.s)}
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -125,13 +148,16 @@ export function GameHUD() {
   const girlNickname = usePlayableGameStore((s) => s.girlNickname);
   const showNicknamePrimary = usePlayableGameStore((s) => s.showNicknamePrimary);
 
+  const currentYearLabel = usePlayableGameStore((s) => s.currentYearLabel);
+  const targetYearLabel = usePlayableGameStore((s) => s.targetYearLabel);
+  const countdownTarget = usePlayableGameStore((s) => s.countdownTarget);
+  const isNewYearArrived = usePlayableGameStore((s) => s.isNewYearArrived);
+
   const mode = usePlayableGameStore((s) => s.mode);
   const nearbyZone = usePlayableGameStore((s) => s.nearbyZone);
-  const visitedMemories = usePlayableGameStore((s) => s.visitedMemories);
-  const triedRides = usePlayableGameStore((s) => s.triedRides);
-  const playActions = usePlayableGameStore((s) => s.playActions);
 
   const soundEnabled = usePlayableGameStore((s) => s.soundEnabled);
+  const currentSongIndex = usePlayableGameStore((s) => s.currentSongIndex);
   const customizerOpen = usePlayableGameStore((s) => s.customizerOpen);
   const holdingHands = usePlayableGameStore((s) => s.holdingHands);
   const dancing = usePlayableGameStore((s) => s.dancing);
@@ -142,6 +168,12 @@ export function GameHUD() {
   const setGirlNickname = usePlayableGameStore((s) => s.setGirlNickname);
   const setShowNicknamePrimary = usePlayableGameStore((s) => s.setShowNicknamePrimary);
 
+  const setCurrentYearLabel = usePlayableGameStore((s) => s.setCurrentYearLabel);
+  const setTargetYearLabel = usePlayableGameStore((s) => s.setTargetYearLabel);
+  const setCountdownTarget = usePlayableGameStore((s) => s.setCountdownTarget);
+  const setNewYearArrived = usePlayableGameStore((s) => s.setNewYearArrived);
+  const resetDateToNewYear = usePlayableGameStore((s) => s.resetDateToNewYear);
+
   const interactWithZone = usePlayableGameStore((s) => s.interactWithZone);
   const exitActivity = usePlayableGameStore((s) => s.exitActivity);
   const sayLoveMessage = usePlayableGameStore((s) => s.sayLoveMessage);
@@ -151,6 +183,10 @@ export function GameHUD() {
   const toggleDancing = usePlayableGameStore((s) => s.toggleDancing);
   const toggleCustomizer = usePlayableGameStore((s) => s.toggleCustomizer);
   const toggleSound = usePlayableGameStore((s) => s.toggleSound);
+  const nextSong = usePlayableGameStore((s) => s.nextSong);
+  const prevSong = usePlayableGameStore((s) => s.prevSong);
+  const setSongIndex = usePlayableGameStore((s) => s.setSongIndex);
+  const resetCameraView = usePlayableGameStore((s) => s.resetCameraView);
   const requestSnapshot = usePlayableGameStore((s) => s.requestSnapshot);
   const teleportTo = usePlayableGameStore((s) => s.teleportTo);
   const addMemoryPhoto = usePlayableGameStore((s) => s.addMemoryPhoto);
@@ -158,6 +194,7 @@ export function GameHUD() {
 
   const [customMsg, setCustomMsg] = useState('');
   const activeZoneMeta = INTERACTABLE_ZONES.find((z) => z.id === nearbyZone);
+  const activeSong = DEFAULT_SONGS[currentSongIndex];
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -175,50 +212,44 @@ export function GameHUD() {
 
   return (
     <>
-      {/* Top Bar: Quests (left), Utility pills (center), Mini-map (right) */}
-      <div className="fixed top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
-        {/* Quest Checklist (matches Screenshot 4) */}
-        <div className="pointer-events-auto glass-panel rounded-2xl px-3 py-2 text-[11px] sm:text-xs text-white/95 space-y-1 min-w-[148px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              Look at photos
-            </span>
-            <span className="font-semibold text-amber-200">
-              {Math.min(3, visitedMemories.length)}/3
+      {/* Clean Top Bar: Couple & Countdown (left/center), Controls (right) — NO map & NO quests */}
+      <div className="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex flex-col gap-1.5 items-start">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full glass-panel text-[11px] sm:text-xs text-pink-100 font-medium">
+            <span>{boyName}</span>
+            <span className="text-pink-400">❤️</span>
+            <span>
+              {girlName} ({girlNickname})
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5">
-              <Heart className="w-3.5 h-3.5 text-sky-300" />
-              Try both rides
-            </span>
-            <span className="font-semibold text-sky-200">{Math.min(2, triedRides.length)}/2</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-pink-300" />
-              Play together
-            </span>
-            <span className="font-semibold text-pink-200">{Math.min(5, playActions.length)}/5</span>
-          </div>
+          <CountdownBadge />
         </div>
 
-        {/* Center quick buttons */}
         <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={resetCameraView}
+            title="Reset Camera Angle"
+            className="p-2.5 rounded-full glass-panel text-sky-200 hover:bg-white/20 cursor-pointer"
+            aria-label="Reset camera"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
           <button
             type="button"
             onClick={requestSnapshot}
             title="Capture Snapshot"
             className="p-2.5 rounded-full glass-panel text-white hover:bg-white/20 cursor-pointer"
+            aria-label="Capture snapshot"
           >
             <Camera className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={toggleSound}
-            title={soundEnabled ? 'Mute Music' : 'Play Music'}
+            title={soundEnabled ? 'Mute Music' : 'Play Songs on Repeat'}
             className="p-2.5 rounded-full glass-panel text-white hover:bg-white/20 cursor-pointer"
+            aria-label="Toggle music"
           >
             {soundEnabled ? (
               <Music className="w-4 h-4 text-emerald-300" />
@@ -229,33 +260,16 @@ export function GameHUD() {
           <button
             type="button"
             onClick={toggleCustomizer}
-            title="Customize Names & Photos"
+            title="Customize Date, Songs, Photos & Spots"
             className="flex items-center gap-1.5 px-3 py-2 rounded-full glass-panel text-xs font-medium text-amber-100 hover:bg-white/20 cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Customize</span>
           </button>
         </div>
-
-        {/* Mini-Map */}
-        <div className="pointer-events-auto">
-          <MiniMap />
-        </div>
       </div>
 
-      {/* Title badge */}
-      <div className="fixed top-20 sm:top-16 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center">
-        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-900/45 border border-white/15 backdrop-blur-sm text-[10px] sm:text-xs text-pink-100 font-medium">
-          <span>{boyName}</span>
-          <span className="text-pink-400">❤️</span>
-          <span>
-            {girlName} ({girlNickname})
-          </span>
-          <span className="text-amber-300">• 2027</span>
-        </div>
-      </div>
-
-      {/* Right Action Rail (matches Screenshot 4) */}
+      {/* Right Action Rail */}
       <div className="fixed right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5">
         <button
           type="button"
@@ -268,7 +282,7 @@ export function GameHUD() {
         <button
           type="button"
           onClick={triggerFirework}
-          title="Launch 2027 Heart Firework"
+          title="Launch Heart Firework"
           className="w-11 h-11 rounded-full glass-panel flex items-center justify-center text-amber-200 hover:bg-amber-500/30 hover:scale-105 transition cursor-pointer"
         >
           <Sparkles className="w-5 h-5" />
@@ -299,6 +313,30 @@ export function GameHUD() {
           <VirtualJoystick />
         </div>
       )}
+
+      {/* Bottom-right Compact Now Playing pill */}
+      <div className="fixed bottom-4 right-3 z-20 hidden sm:flex items-center gap-1.5 glass-panel rounded-full px-2.5 py-1.5 text-[11px] text-slate-100">
+        <button
+          type="button"
+          onClick={prevSong}
+          className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
+          aria-label="Previous song"
+        >
+          <SkipBack className="w-3.5 h-3.5" />
+        </button>
+        <span className="max-w-[130px] truncate font-medium text-emerald-200">
+          {soundEnabled ? '♫ ' : '❚❚ '}
+          {activeSong.title}
+        </span>
+        <button
+          type="button"
+          onClick={nextSong}
+          className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
+          aria-label="Next song"
+        >
+          <SkipForward className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* Contextual Interact / Exit Ride Button */}
       <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
@@ -334,7 +372,7 @@ export function GameHUD() {
         )}
       </div>
 
-      {/* Slide-out Customize Names, Photos & Teleport Drawer */}
+      {/* Slide-out Customize Drawer */}
       <AnimatePresence>
         {customizerOpen && (
           <motion.aside
@@ -342,13 +380,13 @@ export function GameHUD() {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 340, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-            className="fixed top-3 right-3 bottom-3 z-40 w-[min(92vw,340px)] glass-panel rounded-2xl p-4 overflow-y-auto text-slate-100 space-y-4"
+            className="fixed top-3 right-3 bottom-3 z-40 w-[min(92vw,345px)] glass-panel rounded-2xl p-4 overflow-y-auto text-slate-100 space-y-4"
             aria-label="Game customizer"
           >
             <div className="flex items-center justify-between border-b border-white/15 pb-2.5">
               <div>
                 <h2 className="text-sm font-bold text-amber-100">Rahul &amp; Muskan (Bubu)</h2>
-                <p className="text-[11px] text-slate-300">Names, love notes, photos &amp; rides</p>
+                <p className="text-[11px] text-slate-300">Date, music, photos &amp; rides</p>
               </div>
               <button
                 type="button"
@@ -359,6 +397,82 @@ export function GameHUD() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Date & New Year Countdown */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[11px] uppercase tracking-wider text-slate-300">
+                  Date &amp; Countdown
+                </h3>
+                <button
+                  type="button"
+                  onClick={resetDateToNewYear}
+                  className="text-[10px] text-amber-200 hover:underline cursor-pointer"
+                >
+                  Reset 12 AM, 1 Jan
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-[11px] text-slate-300">
+                  Current Year
+                  <input
+                    value={currentYearLabel}
+                    onChange={(e) => setCurrentYearLabel(e.target.value)}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white"
+                  />
+                </label>
+                <label className="text-[11px] text-slate-300">
+                  New Year
+                  <input
+                    value={targetYearLabel}
+                    onChange={(e) => setTargetYearLabel(e.target.value)}
+                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white"
+                  />
+                </label>
+              </div>
+              <label className="block text-[11px] text-slate-300">
+                Countdown Target (12:00 AM, 1 Jan 2027)
+                <input
+                  type="datetime-local"
+                  value={countdownTarget}
+                  onChange={(e) => setCountdownTarget(e.target.value)}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-white"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setNewYearArrived(!isNewYearArrived)}
+                className="w-full py-1.5 rounded-xl bg-amber-500/25 border border-amber-300/40 text-xs font-medium text-amber-100 hover:bg-amber-500/35 cursor-pointer"
+              >
+                {isNewYearArrived
+                  ? `Switch Sky Back to ${currentYearLabel}`
+                  : `Celebrate ${targetYearLabel} Now! 🎉`}
+              </button>
+            </section>
+
+            {/* Songs on repeat */}
+            <section className="space-y-1.5">
+              <h3 className="text-[11px] uppercase tracking-wider text-slate-300">
+                Songs on Repeat
+              </h3>
+              <div className="space-y-1">
+                {DEFAULT_SONGS.map((song, idx) => (
+                  <button
+                    key={song.id}
+                    type="button"
+                    onClick={() => setSongIndex(idx)}
+                    className={`w-full text-left px-3 py-1.5 rounded-xl text-xs border cursor-pointer flex items-center justify-between ${
+                      currentSongIndex === idx
+                        ? 'bg-emerald-500/25 border-emerald-300/45 text-emerald-100'
+                        : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    <span className="truncate">{song.title}</span>
+                    <span>{currentSongIndex === idx ? '♪ Playing' : ''}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
 
             {/* Character names */}
             <section className="space-y-2">
@@ -439,7 +553,7 @@ export function GameHUD() {
               </form>
             </section>
 
-            {/* Quick Teleport & Rides */}
+            {/* Quick Visit & Rides */}
             <section className="space-y-1.5">
               <h3 className="text-[11px] uppercase tracking-wider text-slate-300">
                 Quick Visit &amp; Rides
@@ -448,12 +562,12 @@ export function GameHUD() {
                 <button
                   type="button"
                   onClick={() => {
-                    interactWithZone('clockTower');
+                    interactWithZone('campfire');
                     toggleCustomizer();
                   }}
-                  className="px-2.5 py-2 rounded-xl bg-amber-500/20 border border-amber-300/35 hover:bg-amber-500/30 cursor-pointer"
+                  className="px-2.5 py-2 rounded-xl bg-orange-500/20 border border-orange-300/35 hover:bg-orange-500/30 cursor-pointer"
                 >
-                  🕛 2027 Tower
+                  🛋️ White Sofa
                 </button>
                 <button
                   type="button"
@@ -478,12 +592,12 @@ export function GameHUD() {
                 <button
                   type="button"
                   onClick={() => {
-                    interactWithZone('campfire');
+                    interactWithZone('clockTower');
                     toggleCustomizer();
                   }}
-                  className="px-2.5 py-2 rounded-xl bg-orange-500/20 border border-orange-300/35 hover:bg-orange-500/30 cursor-pointer"
+                  className="px-2.5 py-2 rounded-xl bg-amber-500/20 border border-amber-300/35 hover:bg-amber-500/30 cursor-pointer"
                 >
-                  🔥 Campfire
+                  🕛 Clock Tower
                 </button>
                 <button
                   type="button"
@@ -508,14 +622,14 @@ export function GameHUD() {
               </div>
             </section>
 
-            {/* Upload Couple Photos for Floating Polaroids */}
+            {/* Memories */}
             <section className="space-y-2">
               <h3 className="text-[11px] uppercase tracking-wider text-slate-300">
-                3D Polaroid Photos
+                3D Polaroid Photos ({memories.length})
               </h3>
               <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-pink-300/50 bg-pink-500/10 hover:bg-pink-500/20 text-xs text-pink-100 cursor-pointer">
                 <ImagePlus className="w-4 h-4" />
-                <span>Add Couple Photos (Polaroids)</span>
+                <span>Add More Photos</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -524,27 +638,25 @@ export function GameHUD() {
                   className="hidden"
                 />
               </label>
-              {memories.length > 0 && (
-                <div className="grid grid-cols-4 gap-1.5">
-                  {memories.map((m) => (
-                    <div key={m.id} className="relative group">
-                      <img
-                        src={m.url}
-                        alt={m.caption}
-                        className="w-full h-14 object-cover rounded-lg border border-white/20"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeMemoryPhoto(m.id)}
-                        className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/70 text-rose-300 opacity-0 group-hover:opacity-100 cursor-pointer"
-                        aria-label="Remove photo"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="grid grid-cols-3 gap-1.5">
+                {memories.map((m) => (
+                  <div key={m.id} className="relative group">
+                    <img
+                      src={m.url}
+                      alt={m.caption}
+                      className="w-full h-16 object-cover rounded-lg border border-white/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeMemoryPhoto(m.id)}
+                      className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/75 text-rose-300 opacity-0 group-hover:opacity-100 cursor-pointer"
+                      aria-label="Remove photo"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </section>
           </motion.aside>
         )}
